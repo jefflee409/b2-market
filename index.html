@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>b2用品市集</title>
+  <title>b2 親子市集</title>
 
   <link rel="icon" type="image/png" href="./icon.png">
   <link rel="apple-touch-icon" href="./icon.png">
-  <meta property="og:title" content="b2! 寶貝二手市集">
+  <meta property="og:title" content="b2 親子市集">
   <meta property="og:image" content="./icon.png">
 
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -17,18 +17,19 @@
       font-size: 16px !important;
     }
     :root {
-      /* b2-market 專屬五色色票 */
-      --teal: #058789;        /* 孔雀藍綠：品牌主色 / 主按鈕 / 選中狀態 */
-      --cocoa: #503D2E;       /* 深可可棕：主要文字 / 標題 */
-      --terracotta: #D54B1A;  /* 焦糖磚紅：價格 / 已售出 / 倒數 / 警示 */
-      --mustard: #E3A72F;     /* 復古芥末黃：輔助按鈕 / 標籤 / 星等 */
-      --cream: #F0ECC9;       /* 暖米白：全站背景底色 */
+      /* b2 親子市集 專屬五色色票 */
+      --teal: #058789;        /* 頁尾底色 */
+      --cocoa: #503D2E;       /* 全站背景底色 / 卡片內深色文字 */
+      --terracotta: #D54B1A;  /* 選中狀態 / 右下角按鈕 / 價格 / 警示 */
+      --mustard: #E3A72F;     /* 品牌字色 / 輔助按鈕 / 星等 */
+      --cream: #F0ECC9;       /* 深色底上的淺色輔助文字 */
 
-      --bg-color: #F0ECC9;
+      --bg-color: #503D2E;
       --card-bg: #FFFFFF;
       --card-text: #503D2E;
       --sub-text: #7A6758;
-      --border-color: #D8D1AC;
+      --border-color: #6B5340;
+      --card-border: #D8D1AC;
       --max-width: 480px;
     }
 
@@ -38,7 +39,7 @@
       padding: 0;
       min-height: 100dvh;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: var(--cocoa);
+      color: #FFFFFF;
     }
 
     body {
@@ -52,7 +53,7 @@
       max-width: var(--max-width);
       min-height: 100dvh;
       background: var(--bg-color);
-      box-shadow: 0 0 24px rgba(80, 61, 46, 0.12);
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.35);
       position: relative;
       padding: 15px;
       box-sizing: border-box;
@@ -74,14 +75,14 @@
     .brand-logo {
       font-size: 23px;
       font-weight: 900;
-      color: var(--teal);
+      color: var(--mustard);
       letter-spacing: -0.5px;
       user-select: none;
       cursor: pointer;
       white-space: nowrap;
     }
     .brand-logo span {
-      color: var(--cocoa);
+      color: var(--mustard);
     }
 
     .nav-icon-group {
@@ -93,7 +94,7 @@
       position: relative;
       background: transparent;
       border: none;
-      color: var(--cocoa);
+      color: var(--cream);
       width: 38px;
       height: 38px;
       display: flex;
@@ -104,7 +105,7 @@
       border-radius: 8px;
     }
     .nav-icon-btn.active {
-      color: var(--teal);
+      color: var(--terracotta);
     }
     .nav-icon-btn.active::after {
       content: "";
@@ -113,7 +114,7 @@
       left: 8px;
       right: 8px;
       height: 2.5px;
-      background: var(--teal);
+      background: var(--terracotta);
       border-radius: 2px;
     }
     .nav-icon-btn svg {
@@ -157,18 +158,18 @@
       font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--card-border);
     }
     .cat-pill.active {
-      background: var(--teal);
+      background: var(--terracotta);
       color: #FFFFFF;
-      border-color: var(--teal);
+      border-color: var(--terracotta);
       font-weight: 700;
     }
     .cat-pill-filter {
-      background: var(--cocoa);
-      color: var(--cream);
-      border-color: var(--cocoa);
+      background: #3B2D22;
+      color: var(--mustard);
+      border-color: var(--mustard);
       font-weight: 700;
     }
 
@@ -188,7 +189,7 @@
       flex-direction: column;
       cursor: pointer;
       position: relative;
-      box-shadow: 0 2px 8px rgba(80, 61, 46, 0.06);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
     }
     .product-img {
       width: 100%;
@@ -215,7 +216,7 @@
       border-radius: 4px;
       background: var(--cream);
       color: var(--cocoa);
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--card-border);
       font-weight: 600;
     }
     .badge-area {
@@ -270,7 +271,7 @@
     }
     .empty-msg {
       text-align: center;
-      color: var(--sub-text);
+      color: var(--cream);
       padding: 36px 0;
       grid-column: span 2;
       font-size: 14px;
@@ -295,7 +296,7 @@
     }
     .detail-fav-btn {
       background: var(--cream);
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--card-border);
       border-radius: 50%;
       width: 32px;
       height: 32px;
@@ -332,10 +333,10 @@
       width: 56px;
       height: 56px;
       border-radius: 50%;
-      background: var(--teal);
+      background: var(--terracotta);
       color: #FFFFFF;
-      border: 2.5px solid #FFFFFF;
-      box-shadow: 0 4px 16px rgba(5, 135, 137, 0.4);
+      border: 2.5px solid var(--cream);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -351,7 +352,7 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(80, 61, 46, 0.5);
+      background: rgba(0, 0, 0, 0.55);
       z-index: 940;
     }
     .garmin-drawer {
@@ -363,8 +364,8 @@
       width: 100%;
       max-width: var(--max-width);
       background: #FFFFFF;
-      border-bottom: 2px solid var(--teal);
-      box-shadow: 0 12px 28px rgba(80, 61, 46, 0.25);
+      border-bottom: 2px solid var(--terracotta);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
       z-index: 950;
       box-sizing: border-box;
       max-height: calc(100dvh - 58px);
@@ -393,7 +394,7 @@
       display: inline-flex;
       background: var(--cream);
       color: var(--cocoa);
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--card-border);
       padding: 5px 12px;
       border-radius: 16px;
       font-size: 12px;
@@ -405,7 +406,7 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(80, 61, 46, 0.65);
+      background: rgba(0, 0, 0, 0.65);
       justify-content: center;
       align-items: flex-end;
       z-index: 1000;
@@ -430,7 +431,7 @@
     .modal-header h3 {
       margin: 0;
       font-size: 18px;
-      color: var(--teal);
+      color: var(--cocoa);
       font-weight: 800;
       line-height: 1.3;
     }
@@ -460,7 +461,7 @@
     .form-group select {
       width: 100%;
       padding: 10px;
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--card-border);
       background: #FAF8EC;
       color: var(--cocoa);
       border-radius: 8px;
@@ -470,7 +471,7 @@
     .submit-btn {
       width: 100%;
       padding: 12px;
-      background: var(--teal);
+      background: var(--terracotta);
       color: #FFFFFF;
       border: none;
       border-radius: 10px;
@@ -486,7 +487,7 @@
       background: #FAF8EC;
       padding: 10px;
       border-radius: 8px;
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--card-border);
     }
     .spec-chip-label {
       display: inline-flex;
@@ -495,7 +496,7 @@
       font-size: 12.5px;
       color: var(--cocoa);
       background: #FFFFFF;
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--card-border);
       padding: 4px 8px;
       border-radius: 6px;
       cursor: pointer;
@@ -511,7 +512,7 @@
       color: var(--cocoa);
       padding: 13px 16px;
       border-radius: 10px;
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--card-border);
       font-size: 14px;
       font-weight: 700;
       display: flex;
@@ -520,9 +521,9 @@
       cursor: pointer;
     }
     .drawer-item.selected {
-      border-color: var(--teal);
-      background: #E6F4F4;
-      color: var(--teal);
+      border-color: var(--terracotta);
+      background: #FFF3EE;
+      color: var(--terracotta);
     }
 
     /* 照片輪播 */
@@ -552,7 +553,7 @@
     .btn-bid-public {
       flex: 1;
       padding: 12px;
-      background: var(--teal);
+      background: var(--terracotta);
       color: #FFFFFF;
       border: none;
       border-radius: 8px;
@@ -572,8 +573,8 @@
       cursor: pointer;
     }
     .bid-count-text { font-size: 12px; color: var(--sub-text); margin: 6px 0 8px 2px; }
-    .bid-history-list { background: #FAF8EC; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; font-size: 12px; margin-bottom: 12px; }
-    .bid-history-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border-color); }
+    .bid-history-list { background: #FAF8EC; border: 1px solid var(--card-border); border-radius: 8px; padding: 10px; font-size: 12px; margin-bottom: 12px; }
+    .bid-history-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--card-border); }
     .bid-history-item:last-child { border-bottom: none; }
 
     .auction-timer-box {
@@ -606,7 +607,7 @@
       white-space: pre-line;
       margin-bottom: 14px;
       background: #FAF8EC;
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--card-border);
       padding: 12px;
       border-radius: 8px;
     }
@@ -617,7 +618,7 @@
     /* 留言區 */
     .comment-item { display: flex; gap: 8px; margin-bottom: 10px; font-size: 13px; }
     .comment-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
-    .comment-body { background: #FAF8EC; border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 10px; flex-grow: 1; }
+    .comment-body { background: #FAF8EC; border: 1px solid var(--card-border); padding: 8px 12px; border-radius: 10px; flex-grow: 1; }
     .comment-user { font-weight: 700; margin-bottom: 2px; color: var(--teal); font-size: 12px; }
 
     /* 分頁 */
@@ -629,12 +630,75 @@
       margin-top: 18px;
       padding: 8px 0;
       font-size: 14px;
-      color: var(--cocoa);
+      color: var(--cream);
     }
     .page-link { cursor: pointer; padding: 2px 4px; font-weight: bold; }
     .page-link.disabled { opacity: 0.35; pointer-events: none; }
     .page-num { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 50%; }
-    .page-num.active { background: var(--teal); color: #FFFFFF; font-weight: bold; }
+    .page-num.active { background: var(--terracotta); color: #FFFFFF; font-weight: bold; }
+
+    /* 頁尾平台介紹手風琴（底色 #058789） */
+    .b2-footer-card {
+      margin: 24px 0 12px 0;
+      background: var(--teal);
+      border: 1px solid #047072;
+      border-radius: 14px;
+      padding: 20px 16px 18px 16px;
+      text-align: center;
+      color: #FFFFFF;
+    }
+    .b2-accordion-item {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .b2-accordion-item summary {
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #FFFFFF;
+      cursor: pointer;
+      user-select: none;
+    }
+    .b2-accordion-item summary::-webkit-details-marker {
+      display: none;
+    }
+    .b2-accordion-arrow {
+      width: 16px;
+      height: 16px;
+      color: var(--cream);
+      transition: transform 0.25s ease;
+      flex-shrink: 0;
+    }
+    .b2-accordion-item[open] summary {
+      color: var(--mustard);
+    }
+    .b2-accordion-item[open] .b2-accordion-arrow {
+      transform: rotate(180deg);
+      color: var(--mustard);
+    }
+    .b2-accordion-content {
+      padding: 0 8px 16px 8px;
+      font-size: 12.5px;
+      line-height: 1.7;
+      color: var(--cream);
+      text-align: left;
+    }
+    .b2-accordion-content ul {
+      margin: 0;
+      padding-left: 16px;
+    }
+    .b2-accordion-content li {
+      margin-bottom: 10px;
+    }
+    .b2-accordion-item-title {
+      display: block;
+      color: #FFFFFF;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
 
     #lightbox-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); justify-content: center; align-items: center; z-index: 100005; }
     #lightbox-img { max-width: 95%; max-height: 90vh; object-fit: contain; }
@@ -645,11 +709,11 @@
 
 <div class="app-container">
   <!-- 啟動載入畫面 -->
-  <div id="loading-screen" style="position: fixed; inset: 0; background: #F0ECC9; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
-    <div style="font-size: 38px; font-weight: 900; color: #058789; letter-spacing: 1px; margin-bottom: 12px;">
-      b2! <span style="color: #503D2E;">寶貝市集</span>
+  <div id="loading-screen" style="position: fixed; inset: 0; background: #503D2E; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+    <div style="font-size: 36px; font-weight: 900; color: #E3A72F; letter-spacing: 1px; margin-bottom: 12px;">
+      b2 親子市集
     </div>
-    <div style="font-size: 14px; color: #503D2E; font-weight: 600;">載入商品中...</div>
+    <div style="font-size: 14px; color: #F0ECC9; font-weight: 600;">載入商品中...</div>
   </div>
 
   <div id="app" style="display: none;">
@@ -758,12 +822,123 @@
     <div id="product-list" class="product-grid"></div>
     <div id="pagination-bar" class="pagination-bar"></div>
 
-    <!-- 頁尾 -->
-    <div style="margin-top: 28px; text-align: center; padding-top: 16px; border-top: 1px solid var(--border-color); color: var(--sub-text); font-size: 12px;">
-      <div style="font-size: 17px; font-weight: 900; color: var(--teal); margin-bottom: 4px;">
-        b2! <span style="color: var(--cocoa);">寶貝市集</span>
+    <!-- 頁尾：加入好友、QR Code 與平台介紹手風琴（底色 #058789） -->
+    <div id="bottom-promo-card" class="b2-footer-card">
+      <div style="color: #E3A72F; font-size: 17px; font-weight: 900; margin-bottom: 6px; letter-spacing: 0.5px;">
+        b2 親子市集
       </div>
-      © 2026 b2-market All Rights Reserved.
+      <div style="color: #F0ECC9; font-size: 12.5px; line-height: 1.6; margin-bottom: 14px;">
+        讓寶貝的成長好物與故事繼續傳承<br>安心交流、輕鬆出清閒置育兒用品
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+        <a href="https://line.me/R/ti/p/@b2-market" target="_blank" style="display: flex; align-items: center; justify-content: center; background: #503D2E; color: #FFFFFF; text-decoration: none; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: bold; border: 1px solid rgba(255,255,255,0.2);">
+          加入官方專頁
+        </a>
+        <button type="button" onclick="shareOfficialAccountToFriends()" style="background: #E3A72F; color: #503D2E; border: none; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 800; cursor: pointer;">
+          分享給好朋友
+        </button>
+      </div>
+
+      <button type="button" onclick="togglePromoQrCode()" style="background: transparent; border: none; color: #F0ECC9; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 4px;">
+        顯示專頁 QR Code
+      </button>
+
+      <div id="promo-qr-box" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.3);">
+        <div style="background: #FFFFFF; display: inline-block; padding: 10px; border-radius: 10px;">
+          <!-- 記得之後換成新官方帳號真實的 QR Code 圖片 -->
+          <img src="https://qr-official.line.me/gs/M_b2-market_GW.png" alt="b2 親子市集官方帳號 QR Code" style="width: 140px; height: 140px; display: block;">
+        </div>
+        <div style="color: #E3A72F; font-size: 11px; margin-top: 6px; font-weight: bold;">LINE ID：@b2-market</div>
+      </div>
+
+      <!-- 平台介紹折疊區 -->
+      <footer style="margin-top: 18px; border-top: 1px solid rgba(255,255,255,0.25); text-align: left;">
+        <details class="b2-accordion-item">
+          <summary>
+            <span>關於 b2 親子市集</span>
+            <svg class="b2-accordion-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </summary>
+          <div class="b2-accordion-content">
+            <strong style="color:#FFFFFF;">b2 親子市集</strong>是專為爸媽打造的二手嬰幼用品、繪本與母嬰好物交易平台。透過清楚的分類與可交易縣市篩選，讓育兒物資能安全、快速地交接給下一位需要的家庭。
+          </div>
+        </details>
+
+        <details class="b2-accordion-item">
+          <summary>
+            <span>平台功能</span>
+            <svg class="b2-accordion-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </summary>
+          <div class="b2-accordion-content">
+            <ul>
+              <li>
+                <span class="b2-accordion-item-title">固定售價與限時競標</span>
+                支援直接購買、私人議價與限時拍賣，讓推車、汽座、童書與衣物都能找到好歸宿。
+              </li>
+              <li>
+                <span class="b2-accordion-item-title">可交易縣市篩選</span>
+                保護賣家個資不暴露詳細地址，買家可依縣市快速尋找適合面交的大型母嬰用品。
+              </li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="b2-accordion-item">
+          <summary>
+            <span>聯絡我們</span>
+            <svg class="b2-accordion-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </summary>
+          <div class="b2-accordion-content">
+            點擊右上角選單中的「與我們聯繫」，或直接於官方 LINE 帳號聊天室留言，我們將於服務時間內儘速回覆。
+          </div>
+        </details>
+
+        <details class="b2-accordion-item">
+          <summary>
+            <span>隱私權政策</span>
+            <svg class="b2-accordion-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </summary>
+          <div class="b2-accordion-content">
+            本平台僅蒐集完成交易聯繫所需之基本資料（LINE 名稱與聯絡方式），聯絡資訊僅於交易成立後提供雙方對接，絕不對外公開或出售。
+          </div>
+        </details>
+
+        <details class="b2-accordion-item">
+          <summary>
+            <span>服務條款</span>
+            <svg class="b2-accordion-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </summary>
+          <div class="b2-accordion-content">
+            <ul>
+              <li>
+                <span class="b2-accordion-item-title">一、商品真實性與安全</span>
+                刊登者應確保商品來源合法並如實標示新舊狀態、效期與缺件情形；嚴禁刊登依法不得販售之物品（如二手已拆封食品或醫療器材）。
+              </li>
+              <li>
+                <span class="b2-accordion-item-title">二、交易誠信</span>
+                出價或直接購買即視為購買要約，成交後請買賣雙方本於誠信完成聯繫與交付。
+              </li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- 置中品牌 Logo 與 IG 圖示 -->
+        <div style="margin-top: 22px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+          <div onclick="window.scrollTo({top: 0, behavior: 'smooth'})" style="cursor: pointer; font-size: 19px; font-weight: 900; letter-spacing: 1px; color: #E3A72F;">
+            b2 親子市集
+          </div>
+          <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" style="color: #FFFFFF; opacity: 0.9;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+            </svg>
+          </a>
+          <div style="font-size: 11px; color: #F0ECC9;">
+            © 2026 b2 親子市集 All Rights Reserved.
+          </div>
+        </div>
+      </footer>
     </div>
 
     <!-- 右下角 + 刊登按鈕 -->
@@ -1656,6 +1831,51 @@
         document.getElementById('member-drawer-login-btn').style.display = 'inline-block';
       }
     } catch (e) { console.warn(e); }
+  }
+  function togglePromoQrCode() {
+    const box = document.getElementById('promo-qr-box');
+    if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  }
+
+  async function shareOfficialAccountToFriends() {
+    const shareFlexMsg = {
+      type: "flex",
+      altText: "推薦給你「b2 親子市集」— 二手母嬰用品與繪本交易平台",
+      contents: {
+        type: "bubble",
+        header: {
+          type: "box", layout: "vertical", backgroundColor: "#503D2E", paddingAll: "14px",
+          contents: [
+            { type: "text", text: "b2 親子市集", color: "#E3A72F", size: "sm", weight: "bold" },
+            { type: "text", text: "二手母嬰用品 & 繪本交接站", color: "#FFFFFF", size: "md", weight: "bold", margin: "xs" }
+          ]
+        },
+        body: {
+          type: "box", layout: "vertical", backgroundColor: "#FFFFFF", paddingAll: "14px",
+          contents: [
+            { type: "text", text: "自由刊登出清閒置推車、汽座、衣物與繪本，支援直購、議價與限時競標！", size: "xs", color: "#503D2E", wrap: true }
+          ]
+        },
+        footer: {
+          type: "box", layout: "vertical", backgroundColor: "#FFFFFF", paddingAll: "12px", spacing: "sm",
+          contents: [
+            { type: "button", style: "primary", color: "#D54B1A", height: "sm", action: { type: "uri", label: "逛逛 b2 親子市集", uri: `https://liff.line.me/${MY_LIFF_ID}` } },
+            { type: "button", style: "secondary", color: "#E3A72F", height: "sm", action: { type: "uri", label: "加入官方 LINE 專頁", uri: `https://line.me/R/ti/p/${LINE_OA_ID}` } }
+          ]
+        }
+      }
+    };
+
+    if (typeof liff !== 'undefined' && liff.isInClient() && liff.isApiAvailable('shareTargetPicker')) {
+      try {
+        const res = await liff.shareTargetPicker([shareFlexMsg]);
+        if (res) alert("已成功分享給好朋友！");
+        return;
+      } catch (e) {}
+    }
+
+    const fallbackText = `推薦給你「b2 親子市集」：\nhttps://liff.line.me/${MY_LIFF_ID}`;
+    window.location.href = `https://line.me/R/msg/text/?${encodeURIComponent(fallbackText)}`;
   }
   main();
 </script>
