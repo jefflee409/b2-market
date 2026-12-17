@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>b2用品市集</title>
+
+  <link rel="icon" type="image/png" href="./icon.png">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <meta property="og:title" content="b2! 寶貝二手市集">
+  <meta property="og:image" content="./icon.png">
+
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+    :root {
+      /* b2-market 專屬五色色票 */
+      --teal: #058789;        /* 孔雀藍綠：品牌主色 / 主按鈕 / 選中狀態 */
+      --cocoa: #503D2E;       /* 深可可棕：主要文字 / 標題 */
+      --terracotta: #D54B1A;  /* 焦糖磚紅：價格 / 已售出 / 倒數 / 警示 */
+      --mustard: #E3A72F;     /* 復古芥末黃：輔助按鈕 / 標籤 / 星等 */
+      --cream: #F0ECC9;       /* 暖米白：全站背景底色 */
+
+      --bg-color: #F0ECC9;
+      --card-bg: #FFFFFF;
+      --card-text: #503D2E;
+      --sub-text: #7A6758;
+      --border-color: #D8D1AC;
+      --max-width: 480px;
+    }
+
+    html, body {
+      background-color: var(--bg-color) !important;
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--cocoa);
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: var(--max-width);
+      min-height: 100dvh;
+      background: var(--bg-color);
+      box-shadow: 0 0 24px rgba(80, 61, 46, 0.12);
+      position: relative;
+      padding: 15px;
+      box-sizing: border-box;
+      padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+
+    /* 頂部 Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      z-index: 960;
+      background: var(--bg-color);
+      margin: -15px -15px 12px -15px;
+      padding: 14px 15px 10px 15px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .brand-logo {
+      font-size: 23px;
+      font-weight: 900;
+      color: var(--teal);
+      letter-spacing: -0.5px;
+      user-select: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .brand-logo span {
+      color: var(--cocoa);
+    }
+
+    .nav-icon-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nav-icon-btn {
+      position: relative;
+      background: transparent;
+      border: none;
+      color: var(--cocoa);
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      border-radius: 8px;
+    }
+    .nav-icon-btn.active {
+      color: var(--teal);
+    }
+    .nav-icon-btn.active::after {
+      content: "";
+      position: absolute;
+      bottom: 2px;
+      left: 8px;
+      right: 8px;
+      height: 2.5px;
+      background: var(--teal);
+      border-radius: 2px;
+    }
+    .nav-icon-btn svg {
+      width: 21px;
+      height: 21px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .nav-menu-pill {
+      width: auto;
+      padding: 0 6px;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .nav-menu-pill.active::after { display: none; }
+
+    /* 分類橫向滑動列 */
+    .category-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 8px 0;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+      position: sticky;
+      top: 0;
+      background: var(--bg-color);
+      z-index: 90;
+    }
+    .category-bar::-webkit-scrollbar { display: none; }
+    .cat-pill {
+      background: #FFFFFF;
+      color: var(--cocoa);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      border: 1px solid var(--border-color);
+    }
+    .cat-pill.active {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: var(--teal);
+      font-weight: 700;
+    }
+    .cat-pill-filter {
+      background: var(--cocoa);
+      color: var(--cream);
+      border-color: var(--cocoa);
+      font-weight: 700;
+    }
+
+    /* 商品網格 */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      width: 100%;
+    }
+    .product-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 2px 8px rgba(80, 61, 46, 0.06);
+    }
+    .product-img {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      background: #EAE5C9;
+    }
+    .product-info {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+    }
+    .product-tags {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 5px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--cream);
+      color: var(--cocoa);
+      border: 1px solid var(--border-color);
+      font-weight: 600;
+    }
+    .badge-area {
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #FFF6E0;
+      color: #8A5D00;
+      border: 1px solid var(--mustard);
+      font-weight: 600;
+    }
+    .auction-time-badge {
+      margin-left: auto;
+      background: var(--terracotta);
+      color: #FFFFFF;
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+    .product-title {
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 6px;
+      line-clamp: 2;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      color: var(--cocoa);
+      line-height: 1.35;
+    }
+    .product-price-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: auto;
+      flex-wrap: wrap;
+    }
+    .product-price {
+      color: var(--terracotta);
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .sold-badge {
+      background: var(--terracotta);
+      color: #FFFFFF;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    .empty-msg {
+      text-align: center;
+      color: var(--sub-text);
+      padding: 36px 0;
+      grid-column: span 2;
+      font-size: 14px;
+    }
+
+    /* 愛心收藏按鈕 */
+    .fav-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(80, 61, 46, 0.55);
+      border: none;
+      border-radius: 50%;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      cursor: pointer;
+      padding: 0;
+    }
+    .detail-fav-btn {
+      background: var(--cream);
+      border: 1px solid var(--border-color);
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .heart-icon {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: #FFFFFF;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .detail-fav-btn .heart-icon {
+      stroke: var(--cocoa);
+    }
+    .fav-btn.active .heart-icon,
+    .detail-fav-btn.active .heart-icon {
+      fill: var(--terracotta);
+      stroke: var(--terracotta);
+    }
+
+    /* 右下角固定刊登按鈕 (+) */
+    .fab-post-btn {
+      position: fixed;
+      bottom: 24px;
+      right: calc(50% - (var(--max-width) / 2) + 20px);
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--teal);
+      color: #FFFFFF;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 4px 16px rgba(5, 135, 137, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 930;
+    }
+    @media (max-width: 480px) {
+      .fab-post-btn { right: 20px; }
+    }
+
+    /* 抽屜選單 */
+    .garmin-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(80, 61, 46, 0.5);
+      z-index: 940;
+    }
+    .garmin-drawer {
+      display: none;
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: var(--max-width);
+      background: #FFFFFF;
+      border-bottom: 2px solid var(--teal);
+      box-shadow: 0 12px 28px rgba(80, 61, 46, 0.25);
+      z-index: 950;
+      box-sizing: border-box;
+      max-height: calc(100dvh - 58px);
+      overflow-y: auto;
+    }
+    .garmin-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 20px;
+      border-bottom: 1px solid #EFEBD2;
+      color: var(--cocoa);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      width: 100%;
+      box-sizing: border-box;
+      border-left: none;
+      border-right: none;
+      border-top: none;
+    }
+    .garmin-list-item:active { background: var(--cream); }
+
+    .search-chip {
+      display: inline-flex;
+      background: var(--cream);
+      color: var(--cocoa);
+      border: 1px solid var(--border-color);
+      padding: 5px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* 彈窗 Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(80, 61, 46, 0.65);
+      justify-content: center;
+      align-items: flex-end;
+      z-index: 1000;
+    }
+    .modal-content {
+      background: #FFFFFF;
+      color: var(--cocoa);
+      width: 100%;
+      max-width: var(--max-width);
+      border-radius: 18px 18px 0 0;
+      padding: 20px;
+      box-sizing: border-box;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+    }
+    .modal-header h3 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--teal);
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: var(--sub-text);
+      line-height: 1;
+    }
+    #profile-modal { z-index: 1100 !important; }
+    #private-bid-modal { z-index: 1050 !important; }
+    #auction-rules-modal { z-index: 9999 !important; }
+
+    /* 表單 */
+    .form-group { margin-bottom: 12px; }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: var(--cocoa);
+    }
+    .form-group input:not([type="checkbox"]):not([type="radio"]),
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border-color);
+      background: #FAF8EC;
+      color: var(--cocoa);
+      border-radius: 8px;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+    .submit-btn {
+      width: 100%;
+      padding: 12px;
+      background: var(--teal);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .spec-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #FAF8EC;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+    .spec-chip-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12.5px;
+      color: var(--cocoa);
+      background: #FFFFFF;
+      border: 1px solid var(--border-color);
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin: 0 !important;
+      font-weight: 500 !important;
+    }
+    .spec-chip-label input { width: auto; margin: 0; }
+
+    /* 狀態篩選選單項目 */
+    .drawer-menu { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .drawer-item {
+      background: #FAF8EC;
+      color: var(--cocoa);
+      padding: 13px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .drawer-item.selected {
+      border-color: var(--teal);
+      background: #E6F4F4;
+      color: var(--teal);
+    }
+
+    /* 照片輪播 */
+    .gallery-wrapper { position: relative; width: 100%; margin-bottom: 14px; }
+    .gallery { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
+    .gallery::-webkit-scrollbar { display: none; }
+    .gallery img { width: 82%; height: 230px; object-fit: cover; border-radius: 10px; flex-shrink: 0; cursor: pointer; background: #EAE5C9; }
+    .gallery-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(80, 61, 46, 0.55);
+      color: #FFFFFF;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 20px;
+      cursor: pointer;
+      z-index: 10;
+    }
+    .arrow-left { left: 8px; }
+    .arrow-right { right: 8px; }
+
+    /* 按鈕與成交區塊 */
+    .bid-btn-row { display: flex; gap: 10px; margin-bottom: 8px; }
+    .btn-bid-public {
+      flex: 1;
+      padding: 12px;
+      background: var(--teal);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-bid-private {
+      flex: 1;
+      padding: 12px;
+      background: var(--mustard);
+      color: var(--cocoa);
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .bid-count-text { font-size: 12px; color: var(--sub-text); margin: 6px 0 8px 2px; }
+    .bid-history-list { background: #FAF8EC; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; font-size: 12px; margin-bottom: 12px; }
+    .bid-history-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border-color); }
+    .bid-history-item:last-child { border-bottom: none; }
+
+    .auction-timer-box {
+      background: #FFF3EE;
+      border: 1px solid var(--terracotta);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    .auction-countdown-text { color: var(--terracotta); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .sold-deal-box {
+      background: #FFF3EE;
+      border-left: 4px solid var(--terracotta);
+      padding: 12px;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+
+    .detail-meta { font-size: 12px; color: var(--sub-text); margin-bottom: 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .detail-desc {
+      font-size: 14px;
+      color: var(--cocoa);
+      line-height: 1.6;
+      white-space: pre-line;
+      margin-bottom: 14px;
+      background: #FAF8EC;
+      border: 1px solid var(--border-color);
+      padding: 12px;
+      border-radius: 8px;
+    }
+    .action-row { display: flex; gap: 8px; margin-bottom: 14px; }
+    .share-btn { flex: 1; padding: 10px 6px; border: none; color: #FFFFFF; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .delete-btn { flex: 1; padding: 10px 6px; background: var(--terracotta); border: none; color: #FFFFFF; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+    /* 留言區 */
+    .comment-item { display: flex; gap: 8px; margin-bottom: 10px; font-size: 13px; }
+    .comment-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+    .comment-body { background: #FAF8EC; border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 10px; flex-grow: 1; }
+    .comment-user { font-weight: 700; margin-bottom: 2px; color: var(--teal); font-size: 12px; }
+
+    /* 分頁 */
+    .pagination-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin-top: 18px;
+      padding: 8px 0;
+      font-size: 14px;
+      color: var(--cocoa);
+    }
+    .page-link { cursor: pointer; padding: 2px 4px; font-weight: bold; }
+    .page-link.disabled { opacity: 0.35; pointer-events: none; }
+    .page-num { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 50%; }
+    .page-num.active { background: var(--teal); color: #FFFFFF; font-weight: bold; }
+
+    #lightbox-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); justify-content: center; align-items: center; z-index: 100005; }
+    #lightbox-img { max-width: 95%; max-height: 90vh; object-fit: contain; }
+    .lightbox-close { position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.4); width: 38px; height: 38px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <!-- 啟動載入畫面 -->
+  <div id="loading-screen" style="position: fixed; inset: 0; background: #F0ECC9; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+    <div style="font-size: 38px; font-weight: 900; color: #058789; letter-spacing: 1px; margin-bottom: 12px;">
+      b2! <span style="color: #503D2E;">寶貝市集</span>
+    </div>
+    <div style="font-size: 14px; color: #503D2E; font-weight: 600;">載入商品中...</div>
+  </div>
+
+  <div id="app" style="display: none;">
+    <!-- Header -->
+    <div class="header">
+      <div class="brand-logo" onclick="closeAllGarminDrawers(); resetToHome();">
+        b2! <span>寶貝市集</span>
+      </div>
+
+      <div class="nav-icon-group">
+        <button type="button" id="nav-btn-search" class="nav-icon-btn" onclick="toggleGarminDrawer('search')" aria-label="搜尋">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="16.65" y1="16.65" x2="21" y2="21"></line></svg>
+        </button>
+
+        <button type="button" id="nav-btn-member" class="nav-icon-btn" onclick="toggleGarminDrawer('member')" aria-label="會員">
+          <svg id="header-user-svg" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="12" cy="9.5" r="3"></circle>
+            <path d="M6.8 18.8c1.2-2.3 3.1-3.3 5.2-3.3s4 1 5.2 3.3"></path>
+          </svg>
+          <img id="header-user-avatar" src="" alt="頭像" style="display:none; width:24px; height:24px; border-radius:50%; object-fit:cover; border:2px solid #058789;">
+        </button>
+
+        <button type="button" id="nav-btn-menu" class="nav-icon-btn nav-menu-pill" onclick="toggleGarminDrawer('menu')" aria-label="選單">
+          <svg id="nav-icon-menu-svg" viewBox="0 0 24 24" style="pointer-events:none; width:18px; height:18px;">
+            <line x1="3.5" y1="6" x2="20.5" y2="6"></line>
+            <line x1="3.5" y1="12" x2="20.5" y2="12"></line>
+            <line x1="3.5" y1="18" x2="20.5" y2="18"></line>
+          </svg>
+          <span id="nav-menu-label" style="pointer-events:none;">選單</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="garmin-backdrop" class="garmin-backdrop" onclick="closeAllGarminDrawers()"></div>
+
+    <!-- 搜尋抽屜 -->
+    <div id="garmin-drawer-search" class="garmin-drawer" style="padding: 14px 16px;">
+      <form onsubmit="handleHeaderSearchSubmit(event)" style="display: flex; align-items: center; background: #FAF8EC; border: 1px solid #D8D1AC; border-radius: 8px; padding: 0 8px 0 12px;">
+        <input type="text" id="header-search-input" placeholder="搜尋品牌、推車、繪本、尺寸..." style="flex: 1; background: transparent; border: none; color: #503D2E; padding: 10px 0; outline: none;">
+        <button type="button" onclick="clearHeaderSearch()" style="background: transparent; border: none; color: #7A6758; font-size: 15px; cursor: pointer; padding: 6px;">✕</button>
+        <button type="submit" style="background: transparent; border: none; color: #058789; cursor: pointer; padding: 6px; font-weight: bold;">搜尋</button>
+      </form>
+      <div id="recent-search-section" style="display: none; margin-top: 12px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+          <span style="font-size: 12px; color: #7A6758;">最近搜尋</span>
+          <button type="button" onclick="clearSearchHistory()" style="background: transparent; border: none; color: #7A6758; font-size: 11px; text-decoration: underline; cursor: pointer;">清除</button>
+        </div>
+        <div id="recent-search-chips" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+      </div>
+    </div>
+
+    <!-- 會員抽屜 -->
+    <div id="garmin-drawer-member" class="garmin-drawer">
+      <div style="padding: 14px 20px; background: #FAF8EC; border-bottom: 1px solid #D8D1AC; display: flex; justify-content: space-between; align-items: center;">
+        <div id="member-drawer-name" style="color: #058789; font-size: 15px; font-weight: 800;">訪客模式</div>
+        <button type="button" id="member-drawer-login-btn" onclick="closeAllGarminDrawers(); handleUserBadgeClick();" style="display: none; background: #058789; color: #FFFFFF; border: none; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">
+          LINE 登入
+        </button>
+      </div>
+      <button type="button" class="garmin-list-item" onclick="closeAllGarminDrawers(); handleUserBadgeClick();">
+        <span>基本資料</span><span style="color: #058789;">＋</span>
+      </button>
+      <button type="button" class="garmin-list-item" onclick="closeAllGarminDrawers(); selectFilterStatus('won', '我的得標');">
+        <span>我的得標</span><span style="color: #058789;">＋</span>
+      </button>
+      <button type="button" class="garmin-list-item" onclick="closeAllGarminDrawers(); selectFilterStatus('mine', '我的刊登');">
+        <span>我的刊登</span><span style="color: #058789;">＋</span>
+      </button>
+      <button type="button" class="garmin-list-item" onclick="closeAllGarminDrawers(); selectFilterStatus('fav', '我的收藏');">
+        <span>我的收藏</span><span style="color: #058789;">＋</span>
+      </button>
+    </div>
+
+    <!-- 全站功能選單（依需求精簡：保留聯繫與後台） -->
+    <div id="garmin-drawer-menu" class="garmin-drawer">
+      <button type="button" class="garmin-list-item" onclick="closeAllGarminDrawers(); handleOpenPostModal();">
+        <span>po 寶貝用品</span><span style="color: #058789;">＋</span>
+      </button>
+      <button type="button" class="garmin-list-item" onclick="closeAllGarminDrawers(); openModal('contact-modal');">
+        <span>與我們聯繫</span><span style="color: #058789;">＋</span>
+      </button>
+      <div id="admin-menu-bar" style="display: none; padding: 12px 20px; background: #FAF8EC; border-bottom: 1px solid #D8D1AC;">
+        <button type="button" onclick="closeAllGarminDrawers(); alert('管理員模式已啟用：請直接點擊任一商品詳情頁底部的「管理員控制台」進行置頂、認證賣家或強制刪除。');" style="padding: 8px 14px; background: #D54B1A; color: #FFFFFF; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">
+          管理員後台說明
+        </button>
+      </div>
+    </div>
+
+    <!-- 分類列 -->
+    <div class="category-bar">
+      <div id="status-filter-pill" class="cat-pill cat-pill-filter" onclick="openModal('status-filter-modal')">☰ 全部商品</div>
+      <div class="cat-pill active" onclick="filterCategory('全部')">全部類別</div>
+      <div class="cat-pill" onclick="filterCategory('推車/汽座')">推車/汽座</div>
+      <div class="cat-pill" onclick="filterCategory('嬰兒床/寢具')">嬰兒床/寢具</div>
+      <div class="cat-pill" onclick="filterCategory('餵哺/清潔')">餵哺/清潔</div>
+      <div class="cat-pill" onclick="filterCategory('衣物/穿搭')">衣物/穿搭</div>
+      <div class="cat-pill" onclick="filterCategory('繪本/書籍')">繪本/書籍</div>
+      <div class="cat-pill" onclick="filterCategory('玩具/教具')">玩具/教具</div>
+      <div class="cat-pill" onclick="filterCategory('尿布/消耗品')">尿布/消耗品</div>
+      <div class="cat-pill" onclick="filterCategory('孕婦/媽媽用品')">孕婦/媽媽用品</div>
+      <div class="cat-pill" onclick="filterCategory('其他用品')">其他用品</div>
+    </div>
+
+    <!-- 商品牆 -->
+    <div id="product-list" class="product-grid"></div>
+    <div id="pagination-bar" class="pagination-bar"></div>
+
+    <!-- 頁尾 -->
+    <div style="margin-top: 28px; text-align: center; padding-top: 16px; border-top: 1px solid var(--border-color); color: var(--sub-text); font-size: 12px;">
+      <div style="font-size: 17px; font-weight: 900; color: var(--teal); margin-bottom: 4px;">
+        b2! <span style="color: var(--cocoa);">寶貝市集</span>
+      </div>
+      © 2026 b2-market All Rights Reserved.
+    </div>
+
+    <!-- 右下角 + 刊登按鈕 -->
+    <button type="button" class="fab-post-btn" onclick="closeAllGarminDrawers(); handleOpenPostModal();" aria-label="刊登寶貝用品">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
+
+    <!-- 狀態篩選 Modal -->
+    <div id="status-filter-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>商品狀態篩選</h3>
+          <button class="close-btn" onclick="closeModal('status-filter-modal')">✕</button>
+        </div>
+        <div class="drawer-menu">
+          <div id="filter-opt-all" class="drawer-item selected" onclick="selectFilterStatus('all', '全部商品')"><span>全部商品</span><span class="filter-check">✓</span></div>
+          <div id="filter-opt-auction" class="drawer-item" onclick="selectFilterStatus('auction', '拍賣競標')"><span>拍賣競標</span><span class="filter-check"></span></div>
+          <div id="filter-opt-active" class="drawer-item" onclick="selectFilterStatus('active', '僅顯示在售')"><span>僅顯示在售</span><span class="filter-check"></span></div>
+          <div id="filter-opt-sold" class="drawer-item" onclick="selectFilterStatus('sold', '已售出')"><span>已售出</span><span class="filter-check"></span></div>
+          <div id="filter-opt-fav" class="drawer-item" onclick="selectFilterStatus('fav', '我的收藏')"><span>我的收藏</span><span class="filter-check"></span></div>
+          <div id="filter-opt-won" class="drawer-item" onclick="selectFilterStatus('won', '我的得標')"><span>我的得標</span><span class="filter-check"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 基本資料 Modal -->
+    <div id="profile-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>基本資料</h3>
+          <button class="close-btn" onclick="closeModal('profile-modal')">✕</button>
+        </div>
+        <div style="font-size: 12px; color: var(--sub-text); margin-bottom: 12px;">
+          此資料僅於成交後提供給交易雙方聯繫使用，不對外公開。
+        </div>
+        <form onsubmit="handleSaveProfile(event)">
+          <div class="form-group"><label>真實姓名 / 收件人（必填）</label><input type="text" id="prof-name" required></div>
+          <div class="form-group"><label>聯絡電話（必填）</label><input type="tel" id="prof-phone" placeholder="09xxxxxxxx" required></div>
+          <div class="form-group"><label>LINE ID（注意大小寫，必填）</label><input type="text" id="prof-line-id" required></div>
+          <div class="form-group"><label>郵遞區號</label><input type="text" id="prof-postal-code" inputmode="numeric"></div>
+          <div class="form-group"><label>收件地址（或填縣市區域）</label><input type="text" id="prof-address"></div>
+          <button type="submit" id="prof-submit-btn" class="submit-btn">儲存基本資料</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 刊登商品 Modal -->
+    <div id="post-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>刊登寶貝用品</h3>
+          <button class="close-btn" onclick="closeModal('post-modal')">✕</button>
+        </div>
+        <form id="product-form" onsubmit="handleFormSubmit(event)">
+          <div class="form-group">
+            <label>商品分類</label>
+            <select id="p-category" onchange="handlePostCategoryChange()" required>
+              <option value="推車/汽座">推車/汽座</option>
+              <option value="嬰兒床/寢具">嬰兒床/寢具</option>
+              <option value="餵哺/清潔">餵哺/清潔</option>
+              <option value="衣物/穿搭">衣物/穿搭</option>
+              <option value="繪本/書籍">繪本/書籍</option>
+              <option value="玩具/教具">玩具/教具</option>
+              <option value="尿布/消耗品">尿布/消耗品</option>
+              <option value="孕婦/媽媽用品">孕婦/媽媽用品</option>
+              <option value="其他用品">其他用品</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>快速規格標籤（可多選，將自動帶入說明欄）</label>
+            <div id="p-spec-checkboxes" class="spec-box"></div>
+          </div>
+
+          <div class="form-group">
+            <label>商品名稱（必填）</label>
+            <input type="text" id="p-title" placeholder="例如：Combi 雙向推車 / 小獅王消毒鍋" required>
+          </div>
+
+          <div class="form-group">
+            <label>販售模式</label>
+            <select id="p-listing-type" onchange="toggleListingTypeFields()">
+              <option value="fixed" selected>固定售價（可接受私人議價）</option>
+              <option value="auction">競標拍賣（倒數計時 + 自動追價）</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label id="p-price-label">預售價格 NT$（必填）</label>
+            <input type="number" id="p-price" min="1" required>
+          </div>
+
+          <div id="auction-fields-box" style="display: none; background: #FAF8EC; padding: 12px; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--border-color);">
+            <div class="form-group">
+              <label>即購價 NT$（選填）</label>
+              <input type="number" id="p-buy-now-price" min="1" placeholder="留空表示不設即購價">
+            </div>
+            <div class="form-group">
+              <label>最低加價級距</label>
+              <select id="p-bid-increment">
+                <option value="50">NT$ 50</option>
+                <option value="100" selected>NT$ 100</option>
+                <option value="200">NT$ 200</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>結標時間（台灣時間 UTC+8）</label>
+              <div style="display: flex; gap: 8px;">
+                <input type="date" id="p-auction-end-date" style="flex: 1.4;">
+                <select id="p-auction-end-hour" style="flex: 1;"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>新舊狀態</label>
+            <select id="p-condition" required>
+              <option value="S 全新未開封">S 全新未開封</option>
+              <option value="A 僅使用1-2次（極新）">A 僅使用1-2次（極新）</option>
+              <option value="B 正常使用痕跡（已清潔）" selected>B 正常使用痕跡（已清潔）</option>
+              <option value="C 明顯使用痕跡，功能正常（粗用款）">C 明顯使用痕跡，功能正常（粗用款）</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>交易方式（可多選）</label>
+            <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+              <label class="spec-chip-label"><input type="checkbox" name="p-delivery" value="面交" onchange="toggleTradingAreasBox()" checked> 面交</label>
+              <label class="spec-chip-label"><input type="checkbox" name="p-delivery" value="宅配寄送" checked> 宅配寄送</label>
+              <label class="spec-chip-label"><input type="checkbox" name="p-delivery" value="店到店" checked> 店到店</label>
+            </div>
+          </div>
+
+          <!-- 可交易縣市多選（保護個資，不填寫精準地址） -->
+          <div class="form-group" id="trading-areas-box">
+            <label>可面交 / 交易縣市（可多選）</label>
+            <div class="spec-box" id="p-area-checkboxes"></div>
+          </div>
+
+          <div class="form-group">
+            <label>商品詳細說明</label>
+            <textarea id="p-desc" rows="5"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label>商品照片（最多 5 張，自動壓縮）</label>
+            <input type="file" id="p-images" accept="image/*" multiple>
+          </div>
+
+          <button type="submit" id="submit-btn" class="submit-btn">確認刊登</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 商品詳情 Modal -->
+    <div id="detail-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header" style="align-items: center; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;">
+            <h3 id="d-title" style="margin: 0; word-break: break-word; color: var(--cocoa);">載入中...</h3>
+            <button id="d-fav-btn" class="detail-fav-btn" onclick="toggleDetailFav()" aria-label="收藏">
+              <svg class="heart-icon" viewBox="0 0 24 24">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+              </svg>
+            </button>
+          </div>
+          <button class="close-btn" onclick="closeModal('detail-modal')">✕</button>
+        </div>
+
+        <div style="font-size: 13px; color: var(--sub-text); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+          <span>賣家：<strong id="d-seller-name" style="color: var(--cocoa);"></strong></span>
+          <span id="d-seller-rating" style="color: var(--mustard); font-weight: bold; font-size: 12px;"></span>
+        </div>
+
+        <div class="gallery-wrapper">
+          <button class="gallery-arrow arrow-left" onclick="slideGallery(-1)">‹</button>
+          <div id="d-gallery" class="gallery"></div>
+          <button class="gallery-arrow arrow-right" onclick="slideGallery(1)">›</button>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div id="d-price" style="font-size: 22px; font-weight: 900; color: var(--terracotta);">NT$ 0</div>
+            <div id="d-sold-badge" class="sold-badge" style="display: none;">已售出</div>
+          </div>
+          <div id="d-buy-now-badge" style="display: none; font-size: 12px; font-weight: bold; color: var(--teal); background: #E6F4F4; border: 1px solid var(--teal); padding: 3px 8px; border-radius: 6px;"></div>
+        </div>
+
+        <div id="d-sold-deal-box" class="sold-deal-box" style="display: none;">
+          <div>此商品已由 <strong id="d-buyer-name" style="color: var(--terracotta);"></strong> 得標</div>
+          <div id="d-deal-time" style="font-size: 12px; color: var(--sub-text); margin-top: 4px;"></div>
+        </div>
+
+        <div id="d-auction-timer-box" class="auction-timer-box" style="display: none;">
+          <span style="color: var(--cocoa); font-weight: 600;">距離結標</span>
+          <span id="d-auction-countdown" class="auction-countdown-text">計算中...</span>
+        </div>
+
+        <div id="d-bid-box">
+          <div id="d-fixed-btn-row" class="bid-btn-row">
+            <button class="btn-bid-public" onclick="handleBuyDirect()">直接購買</button>
+            <button class="btn-bid-private" onclick="handlePrivateOffer()">私人議價</button>
+          </div>
+
+          <div id="d-auction-bid-row" style="display: none; margin-bottom: 8px;">
+            <div style="display: flex; gap: 8px;">
+              <input type="number" id="d-auction-bid-input" inputmode="numeric" placeholder="輸入最高出價金額" style="flex: 1; padding: 10px; border: 1px solid var(--border-color); background: #FAF8EC; border-radius: 8px;">
+              <button id="d-auction-bid-btn" class="btn-bid-public" style="flex: 0 0 96px;" onclick="handleAuctionBidSubmit()">我要出價</button>
+            </div>
+            <div id="d-auction-hint" style="font-size: 11px; color: var(--sub-text); margin-top: 6px;"></div>
+          </div>
+
+          <div id="d-bid-count" class="bid-count-text">目前有 0 人出價</div>
+          <div id="d-bid-history" class="bid-history-list" style="display: none;"></div>
+        </div>
+
+        <div class="detail-meta">
+          <span id="d-category" class="badge"></span>
+          <span id="d-condition" class="badge"></span>
+          <span id="d-areas" class="badge-area" style="display: none;"></span>
+          <span id="d-delivery" style="font-size: 12px;"></span>
+        </div>
+
+        <div id="d-desc" class="detail-desc"></div>
+        <div id="d-action-row" class="action-row"></div>
+
+        <!-- 管理員控制台 -->
+        <div id="d-admin-panel" style="display: none; margin-bottom: 14px; padding: 10px; background: #FFF3EE; border: 1px dashed var(--terracotta); border-radius: 8px;">
+          <div style="font-size: 11px; color: var(--terracotta); font-weight: bold; margin-bottom: 8px;">管理員控制台</div>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" onclick="handleAdminAction('toggle_pin')" style="flex:1; padding:8px; background:#FFFFFF; color:var(--cocoa); border:1px solid var(--border-color); border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">置頂/取消</button>
+            <button type="button" onclick="handleAdminAction('force_delete')" style="flex:1; padding:8px; background:var(--terracotta); color:#FFFFFF; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">強制刪除</button>
+          </div>
+        </div>
+
+        <!-- 公開留言 -->
+        <div id="d-comments-section" style="border-top: 1px solid var(--border-color); padding-top: 12px;">
+          <div style="font-size: 13px; font-weight: 800; color: var(--teal); margin-bottom: 8px;">公開問與答</div>
+          <div id="comments-list"></div>
+          <div style="display: flex; gap: 8px; margin-top: 8px;">
+            <input type="text" id="c-input" placeholder="輸入留言發問..." onkeydown="if(event.key==='Enter') postComment()" style="flex: 1; padding: 9px 12px; border: 1px solid var(--border-color); background: #FAF8EC; border-radius: 8px;">
+            <button type="button" onclick="postComment()" style="background: var(--teal); color: #FFFFFF; border: none; border-radius: 8px; padding: 0 16px; font-weight: bold; cursor: pointer;">送出</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 私人議價 Modal -->
+    <div id="private-bid-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>私人議價</h3>
+          <button class="close-btn" onclick="closeModal('private-bid-modal')">✕</button>
+        </div>
+        <form onsubmit="submitPrivateOffer(event)">
+          <div class="form-group">
+            <label>輸入您的出價金額 (NT$)：</label>
+            <input type="number" id="private-bid-amount" inputmode="numeric" min="1" required>
+          </div>
+          <div style="background: #FAF8EC; border: 1px solid var(--border-color); padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; line-height: 1.5;">
+            出價後金額僅賣家看得到；待賣家同意即成立成交。<br>
+            <span style="color: var(--terracotta); font-weight: bold;">注意：送出後無法收回或更改。</span>
+          </div>
+          <button type="submit" id="private-bid-submit-btn" class="submit-btn">確認出價</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 與我們聯繫 Modal -->
+    <div id="contact-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>與我們聯繫</h3>
+          <button class="close-btn" onclick="closeModal('contact-modal')">✕</button>
+        </div>
+        <div style="font-size: 14px; line-height: 1.6; margin-bottom: 16px;">
+          若有任何使用問題、建議或異常回報，歡迎前往官方 LINE 留言，我們會儘速回覆。
+        </div>
+        <button type="button" onclick="openOfficialLine()" class="submit-btn">前往官方 LINE 留言</button>
+      </div>
+    </div>
+
+    <!-- Lightbox -->
+    <div id="lightbox-modal" onclick="closeLightbox()">
+      <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+      <img id="lightbox-img" src="" alt="大圖">
+    </div>
+
+    <!-- 自訂提示視窗 -->
+    <div id="b2-alert-modal" style="display:none; position:fixed; inset:0; background:rgba(80,61,46,0.6); z-index:100010; align-items:center; justify-content:center; padding:24px;">
+      <div style="width:100%; max-width:340px; background:#FFFFFF; border-radius:14px; overflow:hidden; text-align:center;">
+        <div style="background:#058789; padding:11px; color:#FFFFFF; font-size:14px; font-weight:bold;">b2! 寶貝市集</div>
+        <div id="b2-alert-text" style="padding:22px 18px; color:#503D2E; font-size:15px; font-weight:600; white-space:pre-line; line-height:1.5;"></div>
+        <div style="padding:0 16px 16px;"><button type="button" onclick="document.getElementById('b2-alert-modal').style.display='none'" style="width:100%; padding:11px; background:#058789; color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">確定</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ================= 1. 獨立專案設定區（建立完新專案後填入這裡） ================= */
+  const MY_LIFF_ID = "2013241403-jImF2amX";
+  const SUPABASE_URL = "https://bmxziztmdfcxhgaggciy.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJteHppenRtZGZjeGhnYWdnY2l5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0Nzk0MDEsImV4cCI6MjExMzA1NTQwMX0.VRzi0xYNFb8u_dEtCJ7YWl-SGGbFn1Zs4fjontCwkdU";
+  const SITE_BASE_URL = "https://b2-market.com";
+  const LINE_OA_ID = "@b2-market";
+
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  /* ================= 2. 狀態變數 ================= */
+  let currentUserId = "";
+  let currentUserName = "";
+  let userProfileData = null;
+  let pendingAction = null;
+  let activeProductId = null;
+  let activeProductData = null;
+  let isCurrentUserAdmin = false;
+  let currentCategory = "全部";
+  let currentFilterStatus = "all";
+  let currentSearchKeyword = "";
+  let activeGarminDrawer = null;
+  let myFavorites = new Set();
+  const PAGE_SIZE = 20;
+  let currentPage = 1;
+  let auctionTimerInterval = null;
+
+  /* ================= 3. 母嬰專屬分類與動態勾選設定 ================= */
+  const TRADING_AREAS = [
+    "基隆市","台北市","新北市","桃園市","新竹縣市",
+    "苗栗縣","台中市","彰化縣","南投縣","雲林縣",
+    "嘉義縣市","台南市","高雄市","屏東縣",
+    "宜蘭縣","花蓮縣","台東縣","離島"
+  ];
+
+  const POST_CATEGORY_CONFIG = {
+    "推車/汽座": {
+      options: ["新生兒可用","可登機","雙向","單向","戰車","傘車","ISOFIX","安全帶固定","提籃","增高墊","附新生兒內襯","附雨罩/蚊帳"],
+      placeholder: "例：\n品牌型號、購買年份\n輪胎磨損與布套狀況、是否已拆洗\n是否附原廠說明書或配件"
+    },
+    "嬰兒床/寢具": {
+      options: ["床邊床","木床","遊戲床","餐搖椅","地墊/圍欄","防踢被","枕頭/棉被","0-6個月","6-12個月","1-3歲","含床墊","已拆解"],
+      placeholder: "例：\n尺寸大小、木頭有無咬痕/刮傷\n床墊有無污漬、是否已拆解方便載運"
+    },
+    "餵哺/清潔": {
+      options: ["電動擠乳器","手動擠乳器","消毒鍋","溫奶器","調乳器","奶瓶","副食品機/餐具","澡盆/浴架","全新未拆","已清潔消毒","需自換耗材"],
+      placeholder: "例：\n購買日期與保固期限\n喇叭罩/奶嘴尺寸、配件是否齊全"
+    },
+    "衣物/穿搭": {
+      options: ["包屁衣","連身衣","外出服","外套/防寒","鞋子/襪子","背巾/腰凳","50-60cm","70cm","80cm","90cm","100cm+","男寶","女寶","中性"],
+      placeholder: "例：\n品牌、材質與穿過次數\n有無奶漬、黃斑或起毛球"
+    },
+    "繪本/書籍": {
+      options: ["布書/洗澡書","硬頁/翻翻書","有聲/點讀","中文繪本","英文繪本","育兒教養書","0-1歲","1-3歲","3歲以上","無破損塗鴉","微泛黃摺痕"],
+      placeholder: "例：\n書名或套書冊數\n有無缺頁、畫記或撕裂，點讀筆是否正常"
+    },
+    "玩具/教具": {
+      options: ["安撫/健力架","固齒器","聲光音樂","積木/拼圖","學步/滑步車","0-6個月","6-12個月","1-2歲","2歲以上","功能正常","缺件(說明欄註明)"],
+      placeholder: "例：\n品牌型號、聲光功能是否正常\n電池是否需自備、有無外盒"
+    },
+    "尿布/消耗品": {
+      options: ["黏貼型","褲型","NB","S","M","L","XL","XXL","濕紙巾","奶粉/副食品","乳液/屁屁膏","全新未開封","效期大於半年","效期3-6個月"],
+      placeholder: "例：\n品牌、片數/包數\n有效期限（務必填寫）\n保存環境是否乾燥陰涼"
+    },
+    "孕婦/媽媽用品": {
+      options: ["孕婦裝/哺乳衣","托腹帶","月亮枕/哺乳枕","溢乳墊/儲乳袋","待產包","束腹/骨盆帶","妊辰霜/油","媽媽包","全新未開封","已清洗","效期大於半年"],
+      placeholder: "例：\n尺寸(S/M/L/XL)、使用期間\n剩餘容量或片數、有無效期"
+    },
+    "其他用品": {
+      options: ["寶寶攝影機","防走失背包","耳溫槍/吸鼻器","安全門欄/防撞","外出防蚊","全新","功能正常"],
+      placeholder: "例：\n品牌型號、購買時間\n功能狀況與配件是否齊全"
+    }
+  };
+
+  /* ================= 4. 工具函式 ================= */
+  window.alert = function(msg) {
+    const m = document.getElementById('b2-alert-modal');
+    const t = document.getElementById('b2-alert-text');
+    if (m && t) { t.innerText = String(msg ?? ''); m.style.display = 'flex'; }
+  };
+
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function sanitizeUrl(url, fallback = './icon.png') {
+    const raw = String(url || '').trim();
+    if (!raw) return fallback;
+    if (raw.startsWith('./') || raw.startsWith('/')) return escapeHtml(raw);
+    try {
+      const p = new URL(raw);
+      if (p.protocol === 'http:' || p.protocol === 'https:') return escapeHtml(p.href);
+    } catch (_) {}
+    return fallback;
+  }
+
+  function openModal(id) { const el = document.getElementById(id); if (el) el.style.display = 'flex'; }
+  function closeModal(id) {
+    if (id === 'detail-modal' && auctionTimerInterval) clearInterval(auctionTimerInterval);
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  }
+  function openLightbox(url) { document.getElementById('lightbox-img').src = url; document.getElementById('lightbox-modal').style.display = 'flex'; }
+  function closeLightbox() { document.getElementById('lightbox-modal').style.display = 'none'; }
+  function openOfficialLine() { window.location.href = `https://line.me/R/ti/p/${LINE_OA_ID}`; }
+
+  function initTradingAreasCheckboxes() {
+    const box = document.getElementById('p-area-checkboxes');
+    if (!box) return;
+    box.innerHTML = TRADING_AREAS.map(city => `
+      <label class="spec-chip-label">
+        <input type="checkbox" name="p-area" value="${city}"> ${city}
+      </label>
+    `).join('');
+  }
+
+  function toggleTradingAreasBox() {
+    const hasMeetup = Array.from(document.querySelectorAll('input[name="p-delivery"]:checked')).some(el => el.value === '面交');
+    const box = document.getElementById('trading-areas-box');
+    if (box) box.style.display = hasMeetup ? 'block' : 'none';
+  }
+
+  function handlePostCategoryChange() {
+    const cat = document.getElementById('p-category')?.value;
+    const box = document.getElementById('p-spec-checkboxes');
+    const desc = document.getElementById('p-desc');
+    const cfg = POST_CATEGORY_CONFIG[cat] || POST_CATEGORY_CONFIG["其他用品"];
+    if (desc) desc.placeholder = cfg.placeholder;
+    if (box) {
+      box.innerHTML = cfg.options.map(opt => `
+        <label class="spec-chip-label"><input type="checkbox" name="p-spec-opt" value="${opt}"> ${opt}</label>
+      `).join('');
+    }
+  }
+
+  function initTaiwanAuctionPicker() {
+    const dateEl = document.getElementById('p-auction-end-date');
+    const hourEl = document.getElementById('p-auction-end-hour');
+    if (!dateEl || !hourEl) return;
+    const nowUtc = Date.now();
+    dateEl.min = new Date(nowUtc + 8 * 3600000).toISOString().slice(0, 10);
+    dateEl.value = new Date(nowUtc + 8 * 3600000 + 3 * 86400000).toISOString().slice(0, 10);
+    if (hourEl.options.length === 0) {
+      hourEl.innerHTML = Array.from({ length: 24 }, (_, h) => {
+        const hh = String(h).padStart(2, '0');
+        return `<option value="${hh}" ${h === 21 ? 'selected' : ''}>${hh}:00</option>`;
+      }).join('');
+    }
+  }
+
+  function toggleListingTypeFields() {
+    const isAuction = document.getElementById('p-listing-type').value === 'auction';
+    document.getElementById('auction-fields-box').style.display = isAuction ? 'block' : 'none';
+    document.getElementById('p-price-label').innerText = isAuction ? '起標價格 NT$（必填）' : '預售價格 NT$（必填）';
+    if (isAuction) initTaiwanAuctionPicker();
+  }
+
+  /* ================= 5. 抽屜與搜尋 ================= */
+  function toggleGarminDrawer(type) {
+    if (activeGarminDrawer === type) { closeAllGarminDrawers(); return; }
+    closeAllGarminDrawers();
+    activeGarminDrawer = type;
+    document.getElementById('garmin-backdrop').style.display = 'block';
+    document.getElementById(`garmin-drawer-${type}`).style.display = 'block';
+    document.getElementById(`nav-btn-${type}`).classList.add('active');
+    if (type === 'search') {
+      renderRecentSearchChips();
+      setTimeout(() => document.getElementById('header-search-input')?.focus(), 80);
+    }
+    if (type === 'menu') document.getElementById('nav-menu-label').innerText = '關閉';
+  }
+  function closeAllGarminDrawers() {
+    activeGarminDrawer = null;
+    document.getElementById('garmin-backdrop').style.display = 'none';
+    ['search','member','menu'].forEach(t => {
+      document.getElementById(`garmin-drawer-${t}`).style.display = 'none';
+      document.getElementById(`nav-btn-${t}`).classList.remove('active');
+    });
+    document.getElementById('nav-menu-label').innerText = '選單';
+  }
+  function handleHeaderSearchSubmit(e) { e.preventDefault(); applySearchKeyword(document.getElementById('header-search-input').value); }
+  function applySearchKeyword(kw) {
+    currentSearchKeyword = (kw || '').trim();
+    if (currentSearchKeyword) {
+      let h = JSON.parse(localStorage.getItem('b2_search_history') || '[]');
+      h = [currentSearchKeyword, ...h.filter(i => i !== currentSearchKeyword)].slice(0, 8);
+      localStorage.setItem('b2_search_history', JSON.stringify(h));
+    }
+    closeAllGarminDrawers();
+    loadProducts(1);
+  }
+  function clearHeaderSearch() { document.getElementById('header-search-input').value = ''; currentSearchKeyword = ''; loadProducts(1); }
+  function renderRecentSearchChips() {
+    const h = JSON.parse(localStorage.getItem('b2_search_history') || '[]');
+    const sec = document.getElementById('recent-search-section');
+    if (!h.length) { sec.style.display = 'none'; return; }
+    sec.style.display = 'block';
+    document.getElementById('recent-search-chips').innerHTML = h.map(k => `<span class="search-chip" onclick="applySearchKeyword('${escapeHtml(k)}')">${escapeHtml(k)}</span>`).join('');
+  }
+  function clearSearchHistory() { localStorage.removeItem('b2_search_history'); renderRecentSearchChips(); }
+
+  /* ================= 6. 商品讀取、篩選、分頁 ================= */
+  function resetToHome() {
+    currentCategory = "全部"; currentFilterStatus = "all"; currentSearchKeyword = "";
+    document.getElementById('status-filter-pill').innerText = "☰ 全部商品";
+    document.querySelectorAll('.category-bar .cat-pill:not(.cat-pill-filter)').forEach(el => el.classList.toggle('active', el.innerText.trim() === '全部類別'));
+    loadProducts(1);
+  }
+  function filterCategory(cat) {
+    currentCategory = cat;
+    document.querySelectorAll('.category-bar .cat-pill:not(.cat-pill-filter)').forEach(el => {
+      const t = el.innerText.trim();
+      el.classList.toggle('active', (cat === '全部' && t === '全部類別') || t === cat);
+    });
+    loadProducts(1);
+  }
+  function selectFilterStatus(status, label) {
+    currentFilterStatus = status;
+    document.getElementById('status-filter-pill').innerText = `☰ ${label}`;
+    document.querySelectorAll('#status-filter-modal .drawer-item').forEach(el => { el.classList.remove('selected'); el.querySelector('.filter-check').innerText = ''; });
+    const sel = document.getElementById(`filter-opt-${status}`);
+    if (sel) { sel.classList.add('selected'); sel.querySelector('.filter-check').innerText = '✓'; }
+    closeModal('status-filter-modal');
+    loadProducts(1);
+  }
+
+  function formatShortTimeLeft(endAtStr) {
+    if (!endAtStr) return '';
+    const diff = new Date(endAtStr).getTime() - Date.now();
+    if (diff <= 0) return '已結標';
+    const d = Math.floor(diff / 86400000), h = Math.floor(diff / 3600000), m = Math.floor(diff / 60000);
+    if (d >= 1) return `剩${d}天`;
+    if (h >= 1) return `剩${h}時`;
+    return `剩${Math.max(1, m)}分`;
+  }
+
+  async function loadProducts(page = 1) {
+    currentPage = page;
+    const container = document.getElementById('product-list');
+    container.innerHTML = '<div class="empty-msg">載入商品中...</div>';
+    const from = (page - 1) * PAGE_SIZE, to = from + PAGE_SIZE - 1;
+
+    let query = supabaseClient
+      .from('products')
+      .select('id, title, price, final_price, status, listing_type, category, condition, trading_areas, image_url, image_urls, auction_end_at, is_pinned', { count: 'exact' })
+      .order('is_pinned', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (currentFilterStatus === 'fav') {
+      if (!myFavorites.size) { container.innerHTML = '<div class="empty-msg">尚未收藏任何商品</div>'; return; }
+      query = query.in('id', Array.from(myFavorites));
+    } else if (currentFilterStatus === 'won') {
+      if (!currentUserId) { container.innerHTML = '<div class="empty-msg">請先登入 LINE</div>'; return; }
+      query = query.eq('status', 'sold').eq('buyer_id', currentUserId);
+    } else if (currentFilterStatus === 'mine') {
+      if (!currentUserId) { container.innerHTML = '<div class="empty-msg">請先登入 LINE</div>'; return; }
+      query = query.eq('seller_id', currentUserId);
+    } else if (currentFilterStatus === 'auction') {
+      query = query.eq('listing_type', 'auction').neq('status', 'sold');
+    } else if (currentFilterStatus === 'active') {
+      query = query.neq('status', 'sold');
+    } else if (currentFilterStatus === 'sold') {
+      query = query.eq('status', 'sold');
+    }
+    if (currentCategory !== "全部") query = query.eq('category', currentCategory);
+    if (currentSearchKeyword) query = query.or(`title.ilike.%${currentSearchKeyword}%,description.ilike.%${currentSearchKeyword}%,trading_areas.ilike.%${currentSearchKeyword}%`);
+
+    const { data: products, count, error } = await query;
+    if (error) { container.innerHTML = '<div class="empty-msg">載入失敗（請確認 Supabase URL/KEY 已設定）</div>'; return; }
+    if (!products?.length) { container.innerHTML = '<div class="empty-msg">目前查無符合條件的商品</div>'; return; }
+
+    container.innerHTML = products.map(item => {
+      const img = sanitizeUrl(item.image_urls?.[0] || item.image_url);
+      const isFav = myFavorites.has(String(item.id));
+      const isSold = item.status === 'sold';
+      const displayPrice = isSold && item.final_price ? Number(item.final_price) : Number(item.price);
+      const areaShort = item.trading_areas ? item.trading_areas.split(',')[0].trim() : '';
+
+      return `
+        <div class="product-card" onclick="openDetailModal(${Number(item.id)})">
+          <button class="fav-btn ${isFav ? 'active' : ''}" onclick="toggleFav(event, ${Number(item.id)})">
+            <svg class="heart-icon" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+          </button>
+          <img class="product-img" src="${img}" alt="${escapeHtml(item.title)}" loading="lazy">
+          <div class="product-info">
+            <div class="product-tags">
+              <span class="badge">${escapeHtml(item.condition?.substring(0,2) || 'B')}</span>
+              ${areaShort ? `<span class="badge-area">${escapeHtml(areaShort)}</span>` : ''}
+              ${item.listing_type === 'auction' && !isSold ? `<span class="auction-time-badge">${formatShortTimeLeft(item.auction_end_at)}</span>` : ''}
+            </div>
+            <div class="product-title">${escapeHtml(item.title)}</div>
+            <div class="product-price-row">
+              <div class="product-price">NT$ ${displayPrice.toLocaleString()}</div>
+              ${isSold ? '<span class="sold-badge">已售出</span>' : ''}
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const totalPages = Math.max(1, Math.ceil((count || products.length) / PAGE_SIZE));
+    const bar = document.getElementById('pagination-bar');
+    bar.innerHTML = Array.from({ length: totalPages }, (_, i) => {
+      const p = i + 1;
+      return `<span class="page-num ${p === currentPage ? 'active' : ''}" onclick="loadProducts(${p}); window.scrollTo({top:0,behavior:'smooth'});">${p}</span>`;
+    }).join('');
+  }
+
+  /* ================= 7. 刊登商品 ================= */
+  function compressImage(file) {
+    return new Promise(resolve => {
+      const r = new FileReader(); r.readAsDataURL(file);
+      r.onload = e => {
+        const img = new Image(); img.src = e.target.result;
+        img.onload = () => {
+          const cvs = document.createElement('canvas'); const max = 1200;
+          let w = img.width, h = img.height;
+          if (w > max) { h = Math.round(h * max / w); w = max; }
+          cvs.width = w; cvs.height = h;
+          cvs.getContext('2d').drawImage(img, 0, 0, w, h);
+          cvs.toBlob(blob => resolve(blob), 'image/jpeg', 0.8);
+        };
+      };
+    });
+  }
+
+  async function handleOpenPostModal() {
+    if (!currentUserId) {
+      alert("刊登商品需先登入 LINE 帳號！");
+      if (typeof liff !== 'undefined' && liff.isLoggedIn() === false) liff.login();
+      return;
+    }
+    handlePostCategoryChange();
+    initTradingAreasCheckboxes();
+    toggleTradingAreasBox();
+    openModal('post-modal');
+  }
+
+  async function handleFormSubmit(e) {
+    e.preventDefault();
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true; btn.innerText = "上傳中...";
+    try {
+      const listingType = document.getElementById('p-listing-type').value;
+      const isAuction = listingType === 'auction';
+      let endAt = null;
+      if (isAuction) {
+        const d = document.getElementById('p-auction-end-date').value;
+        const h = document.getElementById('p-auction-end-hour').value;
+        endAt = `${d}T${h}:00:00+08:00`;
+      }
+      const files = document.getElementById('p-images').files;
+      const imageUrls = [];
+      for (let i = 0; i < Math.min(files.length, 5); i++) {
+        const blob = await compressImage(files[i]);
+        const name = `${Date.now()}_${i}_${Math.random().toString(36).slice(2,7)}.jpg`;
+        const { error } = await supabaseClient.storage.from('products').upload(name, blob);
+        if (error) throw error;
+        imageUrls.push(supabaseClient.storage.from('products').getPublicUrl(name).data.publicUrl);
+      }
+
+      const specs = Array.from(document.querySelectorAll('input[name="p-spec-opt"]:checked')).map(el => el.value);
+      const rawDesc = document.getElementById('p-desc').value.trim();
+      const finalDesc = specs.length ? `${specs.join(' / ')}\n${rawDesc}` : rawDesc;
+      const areas = Array.from(document.querySelectorAll('input[name="p-area"]:checked')).map(el => el.value).join(', ');
+      const finalImages = imageUrls.length ? imageUrls : [`${SITE_BASE_URL}/icon.png`];
+
+      const { error } = await supabaseClient.from('products').insert({
+        category: document.getElementById('p-category').value,
+        title: document.getElementById('p-title').value.trim(),
+        price: Number(document.getElementById('p-price').value),
+        condition: document.getElementById('p-condition').value,
+        delivery_methods: Array.from(document.querySelectorAll('input[name="p-delivery"]:checked')).map(el => el.value).join(', '),
+        trading_areas: areas,
+        description: finalDesc,
+        image_url: finalImages[0],
+        image_urls: finalImages,
+        seller_id: currentUserId,
+        status: 'active',
+        listing_type: listingType,
+        bid_increment: isAuction ? Number(document.getElementById('p-bid-increment').value) : 100,
+        auction_end_at: endAt,
+        buy_now_price: isAuction && document.getElementById('p-buy-now-price').value ? Number(document.getElementById('p-buy-now-price').value) : null
+      });
+      if (error) throw error;
+
+      document.getElementById('product-form').reset();
+      closeModal('post-modal');
+      alert("刊登成功！");
+      loadProducts(1);
+    } catch (err) {
+      alert("刊登失敗：" + err.message);
+    } finally {
+      btn.disabled = false; btn.innerText = "確認刊登";
+    }
+  }
+
+  /* ================= 8. 商品詳情、收藏、分享、留言 ================= */
+  async function openDetailModal(id) {
+    activeProductId = id;
+    openModal('detail-modal');
+    const { data: p, error } = await supabaseClient.from('products').select('*').eq('id', Number(id)).maybeSingle();
+    if (error || !p) { closeModal('detail-modal'); alert('找不到此商品'); return; }
+    activeProductData = p;
+
+    document.getElementById('d-title').innerText = p.title;
+    document.getElementById('d-category').innerText = p.category || '';
+    document.getElementById('d-condition').innerText = p.condition || '';
+    document.getElementById('d-delivery').innerText = p.delivery_methods || '';
+    const areaEl = document.getElementById('d-areas');
+    if (p.trading_areas) { areaEl.innerText = `可交易：${p.trading_areas}`; areaEl.style.display = 'inline-block'; } else { areaEl.style.display = 'none'; }
+    document.getElementById('d-desc').innerText = p.description || '賣家未填寫說明。';
+    document.getElementById('d-fav-btn').classList.toggle('active', myFavorites.has(String(p.id)));
+
+    const imgs = p.image_urls?.length ? p.image_urls : [p.image_url || './icon.png'];
+    document.getElementById('d-gallery').innerHTML = imgs.map(u => `<img src="${sanitizeUrl(u)}" onclick="openLightbox('${sanitizeUrl(u)}')">`).join('');
+
+    const isSold = p.status === 'sold';
+    const isAuction = p.listing_type === 'auction';
+    document.getElementById('d-price').innerText = `NT$ ${Number(isSold && p.final_price ? p.final_price : p.price).toLocaleString()}`;
+    document.getElementById('d-sold-badge').style.display = isSold ? 'inline-block' : 'none';
+    document.getElementById('d-bid-box').style.display = isSold ? 'none' : 'block';
+    document.getElementById('d-fixed-btn-row').style.display = isAuction ? 'none' : 'flex';
+    document.getElementById('d-auction-bid-row').style.display = isAuction ? 'block' : 'none';
+    document.getElementById('d-admin-panel').style.display = isCurrentUserAdmin ? 'block' : 'none';
+
+    const canDelete = currentUserId && String(p.seller_id) === String(currentUserId) && !isSold;
+    document.getElementById('d-action-row').innerHTML = `
+      <button class="share-btn" style="background:#06C755;" onclick="shareProductFlexCard(activeProductData)">分享給好友</button>
+      <button class="share-btn" style="background:#1877F2;" onclick="copyShareToGroupFormat(activeProductData)">分享到社團</button>
+      ${canDelete ? `<button class="delete-btn" onclick="deleteProduct(${p.id})">刪除下架</button>` : ''}
+    `;
+
+    loadComments(id);
+  }
+
+  function slideGallery(dir) {
+    const g = document.getElementById('d-gallery');
+    g.scrollBy({ left: dir * g.clientWidth * 0.8, behavior: 'smooth' });
+  }
+
+  async function toggleFav(e, pid) {
+    e.stopPropagation();
+    if (!currentUserId) { alert('請先登入 LINE'); return; }
+    const s = String(pid);
+    if (myFavorites.has(s)) {
+      myFavorites.delete(s);
+      await supabaseClient.from('favorites').delete().eq('user_id', currentUserId).eq('product_id', Number(pid));
+    } else {
+      myFavorites.add(s);
+      await supabaseClient.from('favorites').insert({ user_id: currentUserId, product_id: Number(pid) });
+    }
+    loadProducts(currentPage);
+  }
+  async function toggleDetailFav() { if (activeProductId) { await toggleFav({ stopPropagation: () => {} }, activeProductId); document.getElementById('d-fav-btn').classList.toggle('active', myFavorites.has(String(activeProductId))); } }
+
+  async function deleteProduct(pid) {
+    if (!confirm('確定下架刪除這項商品嗎？')) return;
+    await supabaseClient.from('products').delete().eq('id', Number(pid)).eq('seller_id', currentUserId);
+    closeModal('detail-modal');
+    loadProducts(currentPage);
+  }
+
+  async function handleAdminAction(action) {
+    if (!isCurrentUserAdmin || !activeProductData) return;
+    if (action === 'toggle_pin') {
+      await supabaseClient.from('products').update({ is_pinned: !activeProductData.is_pinned }).eq('id', activeProductData.id);
+      alert('已更新置頂狀態'); openDetailModal(activeProductData.id); loadProducts(currentPage);
+    } else if (action === 'force_delete') {
+      if (!confirm('管理員強制刪除？')) return;
+      await supabaseClient.from('products').delete().eq('id', activeProductData.id);
+      closeModal('detail-modal'); loadProducts(currentPage);
+    }
+  }
+
+  async function handleBuyDirect() { if (!currentUserId) return alert('請先登入 LINE'); alert('直接購買流程已就緒，可串接 RPC 函式與 LINE 推播。'); }
+  function handlePrivateOffer() { if (!currentUserId) return alert('請先登入 LINE'); openModal('private-bid-modal'); }
+  async function submitPrivateOffer(e) {
+    e.preventDefault();
+    const amount = Number(document.getElementById('private-bid-amount').value);
+    await supabaseClient.from('bids').insert({ product_id: Number(activeProductId), user_id: currentUserId, bid_amount: amount, is_private: true });
+    closeModal('private-bid-modal');
+    alert(`已送出私人議價 NT$ ${amount.toLocaleString()}`);
+  }
+  async function handleAuctionBidSubmit() { if (!currentUserId) return alert('請先登入 LINE'); alert('競標出價流程已就緒，可串接自動追價 RPC 函式。'); }
+
+  async function loadComments(pid) {
+    const { data } = await supabaseClient.from('comments').select('*').eq('product_id', Number(pid)).order('created_at', { ascending: true });
+    const list = document.getElementById('comments-list');
+    if (!data?.length) { list.innerHTML = '<div style="font-size:12px;color:var(--sub-text);">尚無留言</div>'; return; }
+    list.innerHTML = data.map(c => `
+      <div class="comment-item">
+        <div class="comment-body">
+          <div class="comment-user">${escapeHtml(c.user_name || '會員')}</div>
+          <div>${escapeHtml(c.content)}</div>
+        </div>
+      </div>`).join('');
+  }
+  async function postComment() {
+    if (!currentUserId) return alert('請先登入 LINE');
+    const inp = document.getElementById('c-input');
+    const txt = inp.value.trim(); if (!txt) return;
+    await supabaseClient.from('comments').insert({ product_id: Number(activeProductId), user_id: currentUserId, user_name: currentUserName, content: txt });
+    inp.value = ''; loadComments(activeProductId);
+  }
+
+  async function copyShareToGroupFormat(item) {
+    const text = `商  品：${item.title}\n分  類：${item.category}\n狀  態：${item.condition}\n地  區：${item.trading_areas || '寄送為主'}\n價  格：NT$ ${Number(item.price).toLocaleString()}\n\n${item.description || ''}\n\n${SITE_BASE_URL}/?p=${item.id}`;
+    await navigator.clipboard.writeText(text).catch(() => {});
+    alert('已複製社團貼文格式，可直接貼到 FB 社團！');
+  }
+
+  async function shareProductFlexCard(product) {
+    const url = `https://liff.line.me/${MY_LIFF_ID}?p=${product.id}`;
+    if (typeof liff !== 'undefined' && liff.isApiAvailable('shareTargetPicker') && liff.isLoggedIn()) {
+      await liff.shareTargetPicker([{
+        type: 'flex',
+        altText: `【b2! 寶貝市集】${product.title}`,
+        contents: {
+          type: 'bubble',
+          hero: { type: 'image', url: product.image_url || `${SITE_BASE_URL}/icon.png`, size: 'full', aspectRatio: '4:3', aspectMode: 'cover' },
+          body: {
+            type: 'box', layout: 'vertical', backgroundColor: '#F0ECC9',
+            contents: [
+              { type: 'text', text: product.title, weight: 'bold', size: 'md', color: '#503D2E', wrap: true },
+              { type: 'text', text: `NT$ ${Number(product.price).toLocaleString()}`, weight: 'bold', size: 'lg', color: '#D54B1A', margin: 'sm' }
+            ]
+          },
+          footer: {
+            type: 'box', layout: 'vertical', backgroundColor: '#F0ECC9',
+            contents: [{ type: 'button', style: 'primary', color: '#058789', action: { type: 'uri', label: '查看商品詳情', uri: url } }]
+          }
+        }
+      }]);
+      return;
+    }
+    await navigator.clipboard.writeText(url).catch(() => {});
+    alert(`已複製商品連結：\n${url}`);
+  }
+
+  async function handleUserBadgeClick() {
+    if (typeof liff !== 'undefined' && !liff.isLoggedIn()) { liff.login(); return; }
+    openModal('profile-modal');
+  }
+  async function handleSaveProfile(e) {
+    e.preventDefault();
+    await supabaseClient.from('user_private_profiles').upsert({
+      line_id: currentUserId,
+      real_name: document.getElementById('prof-name').value.trim(),
+      phone: document.getElementById('prof-phone').value.trim(),
+      contact_line_id: document.getElementById('prof-line-id').value.trim(),
+      postal_code: document.getElementById('prof-postal-code').value.trim(),
+      address: document.getElementById('prof-address').value.trim()
+    });
+    closeModal('profile-modal');
+    alert('基本資料已儲存！');
+  }
+
+  /* ================= 9. 初始化 ================= */
+  async function main() {
+    initTradingAreasCheckboxes();
+    handlePostCategoryChange();
+    await loadProducts(1).catch(() => {});
+    document.getElementById('loading-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+
+    if (MY_LIFF_ID.startsWith('填入')) return;
+    try {
+      await liff.init({ liffId: MY_LIFF_ID });
+      if (liff.isLoggedIn()) {
+        const prof = await liff.getProfile();
+        currentUserId = prof.userId;
+        currentUserName = prof.displayName;
+        document.getElementById('member-drawer-name').innerText = currentUserName;
+        if (prof.pictureUrl) {
+          const img = document.getElementById('header-user-avatar');
+          img.src = prof.pictureUrl; img.style.display = 'block';
+          document.getElementById('header-user-svg').style.display = 'none';
+        }
+        await supabaseClient.from('users').upsert({ line_id: currentUserId, display_name: currentUserName, picture_url: prof.pictureUrl });
+        const { data: me } = await supabaseClient.from('users').select('is_admin').eq('line_id', currentUserId).maybeSingle();
+        if (me?.is_admin) { isCurrentUserAdmin = true; document.getElementById('admin-menu-bar').style.display = 'block'; }
+        const { data: favs } = await supabaseClient.from('favorites').select('product_id').eq('user_id', currentUserId);
+        if (favs) myFavorites = new Set(favs.map(f => String(f.product_id)));
+        loadProducts(1);
+      } else {
+        document.getElementById('member-drawer-login-btn').style.display = 'inline-block';
+      }
+    } catch (e) { console.warn(e); }
+  }
+  main();
+</script>
+</body>
+</html>
