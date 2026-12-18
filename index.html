@@ -709,17 +709,23 @@
     #lightbox-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); justify-content: center; align-items: center; z-index: 100005; }
     #lightbox-img { max-width: 95%; max-height: 90vh; object-fit: contain; }
     .lightbox-close { position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.4); width: 38px; height: 38px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+  
+  /* 商品詳情頁與 PO 商品彈窗底色改為 #f5d5d0（柔粉藕色） */
+    #detail-modal .modal-content,
+    #post-modal .modal-content {
+      background: #f5d5d0;
+    }
   </style>
 </head>
 <body>
 
 <div class="app-container">
   <!-- 啟動載入畫面 -->
-  <div id="loading-screen" style="position: fixed; inset: 0; background: #503D2E; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
-    <div style="font-size: 36px; font-weight: 900; color: #E3A72F; letter-spacing: 1px; margin-bottom: 12px;">
+  <div id="loading-screen" style="position: fixed; inset: 0; background: #648185; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+    <div style="font-size: 36px; font-weight: 900; color: #FFFFFF; letter-spacing: 1px; margin-bottom: 12px;">
       b2 親子市集
     </div>
-    <div style="font-size: 14px; color: #F0ECC9; font-weight: 600;">載入商品中...</div>
+    <div style="font-size: 14px; color: #FFFFFF; font-weight: 600; opacity: 0.9;">載入商品中...</div>
   </div>
 
   <div id="app" style="display: none;">
@@ -830,32 +836,31 @@
 
     <!-- 頁尾：加入好友、QR Code 與平台介紹手風琴（底色 #058789） -->
     <div id="bottom-promo-card" class="b2-footer-card">
-      <div style="color: #E3A72F; font-size: 17px; font-weight: 900; margin-bottom: 6px; letter-spacing: 0.5px;">
+      <div style="color: #FFFFFF; font-size: 17px; font-weight: 900; margin-bottom: 6px; letter-spacing: 0.5px;">
         b2 親子市集
       </div>
-      <div style="color: #F0ECC9; font-size: 12.5px; line-height: 1.6; margin-bottom: 14px;">
+      <div style="color: #FFFFFF; font-size: 12.5px; line-height: 1.6; margin-bottom: 14px;">
         讓寶貝的成長好物與故事繼續傳承<br>安心交流、輕鬆出清閒置育兒用品
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
-        <a href="https://line.me/R/ti/p/@b2-market" target="_blank" style="display: flex; align-items: center; justify-content: center; background: #503D2E; color: #FFFFFF; text-decoration: none; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: bold; border: 1px solid rgba(255,255,255,0.2);">
+        <a href="https://line.me/R/ti/p/@b2-market" target="_blank" style="display: flex; align-items: center; justify-content: center; background: #648185; color: #FFFFFF; text-decoration: none; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: bold; border: none;">
           加入官方專頁
         </a>
-        <button type="button" onclick="shareOfficialAccountToFriends()" style="background: #E3A72F; color: #503D2E; border: none; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 800; cursor: pointer;">
+        <button type="button" onclick="shareOfficialAccountToFriends()" style="background: #f7e1d7; color: #4a4542; border: 1px solid #e4ccc1; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 800; cursor: pointer;">
           分享給好朋友
         </button>
       </div>
 
-      <button type="button" onclick="togglePromoQrCode()" style="background: transparent; border: none; color: #F0ECC9; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 4px;">
+      <button type="button" onclick="togglePromoQrCode()" style="background: transparent; border: none; color: #FFFFFF; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 4px;">
         顯示專頁 QR Code
       </button>
 
-      <div id="promo-qr-box" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.3);">
+      <div id="promo-qr-box" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.5);">
         <div style="background: #FFFFFF; display: inline-block; padding: 10px; border-radius: 10px;">
-          <!-- 記得之後換成新官方帳號真實的 QR Code 圖片 -->
           <img src="https://qr-official.line.me/gs/M_b2-market_GW.png" alt="b2 親子市集官方帳號 QR Code" style="width: 140px; height: 140px; display: block;">
         </div>
-        <div style="color: #E3A72F; font-size: 11px; margin-top: 6px; font-weight: bold;">LINE ID：@b2-market</div>
+        <div style="color: #FFFFFF; font-size: 15px; margin-top: 8px; font-weight: 800; letter-spacing: 0.3px;">LINE ID：@b2-market</div>
       </div>
 
       <!-- 平台介紹折疊區 -->
