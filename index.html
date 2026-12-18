@@ -17,29 +17,27 @@
       font-size: 16px !important;
     }
     :root {
-      /* b2 親子市集 專屬五色色票 */
-      --teal: #058789;        /* 頁尾底色 */
-      --cocoa: #503D2E;       /* 全站背景底色 / 卡片內深色文字 */
-      --terracotta: #D54B1A;  /* 選中狀態 / 右下角按鈕 / 價格 / 警示 */
-      --mustard: #E3A72F;     /* 品牌字色 / 輔助按鈕 / 星等 */
-      --cream: #F0ECC9;       /* 深色底上的淺色輔助文字 */
+      /* b2 親子市集｜方案 1 灰綠藍配色 */
+      --slate: #648185;       /* 灰綠藍：Header / 選中狀態 / 主按鈕 / FAB */
+      --blush: #edafb8;       /* 底框：頁尾卡片底色 */
+      --cream-pink: #f7e1d7;  /* 全站背景底色 */
+      --soft-pink: #f5d5d0;   /* 柔和輔助粉 */
+      --white: #ffffff;       /* 白字 Logo / 選單 / 商品卡片 */
 
-      --bg-color: #503D2E;
-      --card-bg: #FFFFFF;
-      --card-text: #503D2E;
-      --sub-text: #7A6758;
-      --border-color: #6B5340;
-      --card-border: #D8D1AC;
+      --text-dark: #4a4542;   /* 卡片與淺色底上的主要文字 */
+      --sub-text: #7a726d;    /* 次要說明文字 */
+      --sold-color: #d56c6c;  /* 已售出 / 倒數提醒 */
+      --border-color: #e4ccc1;
       --max-width: 480px;
     }
 
     html, body {
-      background-color: var(--bg-color) !important;
+      background-color: var(--cream-pink) !important;
       margin: 0;
       padding: 0;
       min-height: 100dvh;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #FFFFFF;
+      color: var(--text-dark);
     }
 
     body {
@@ -52,37 +50,35 @@
       width: 100%;
       max-width: var(--max-width);
       min-height: 100dvh;
-      background: var(--bg-color);
-      box-shadow: 0 0 24px rgba(0, 0, 0, 0.35);
+      background: var(--cream-pink);
+      box-shadow: 0 0 24px rgba(100, 129, 133, 0.14);
       position: relative;
       padding: 15px;
       box-sizing: border-box;
       padding-bottom: calc(80px + env(safe-area-inset-bottom));
     }
 
-    /* 頂部 Header */
+    /* 頂部 Header：灰綠藍底 + 全白 Logo 與圖示 */
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       position: relative;
       z-index: 960;
-      background: var(--bg-color);
+      background: var(--slate);
       margin: -15px -15px 12px -15px;
-      padding: 14px 15px 10px 15px;
-      border-bottom: 1px solid var(--border-color);
+      padding: 14px 15px 12px 15px;
+      border-bottom: none;
     }
-    .brand-logo {
+    .brand-logo,
+    .brand-logo span {
       font-size: 23px;
       font-weight: 900;
-      color: var(--mustard);
+      color: var(--white) !important;
       letter-spacing: -0.5px;
       user-select: none;
       cursor: pointer;
       white-space: nowrap;
-    }
-    .brand-logo span {
-      color: var(--mustard);
     }
 
     .nav-icon-group {
@@ -94,7 +90,7 @@
       position: relative;
       background: transparent;
       border: none;
-      color: var(--cream);
+      color: var(--white);
       width: 38px;
       height: 38px;
       display: flex;
@@ -105,7 +101,7 @@
       border-radius: 8px;
     }
     .nav-icon-btn.active {
-      color: var(--terracotta);
+      color: var(--white);
     }
     .nav-icon-btn.active::after {
       content: "";
@@ -114,7 +110,7 @@
       left: 8px;
       right: 8px;
       height: 2.5px;
-      background: var(--terracotta);
+      background: var(--white);
       border-radius: 2px;
     }
     .nav-icon-btn svg {
@@ -145,31 +141,31 @@
       scrollbar-width: none;
       position: sticky;
       top: 0;
-      background: var(--bg-color);
+      background: var(--cream-pink);
       z-index: 90;
     }
     .category-bar::-webkit-scrollbar { display: none; }
     .cat-pill {
-      background: #FFFFFF;
-      color: var(--cocoa);
+      background: var(--white);
+      color: var(--text-dark);
       padding: 6px 14px;
       border-radius: 20px;
       font-size: 13px;
       font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
-      border: 1px solid var(--card-border);
+      border: 1px solid var(--border-color);
     }
     .cat-pill.active {
-      background: var(--terracotta);
-      color: #FFFFFF;
-      border-color: var(--terracotta);
+      background: var(--slate);
+      color: var(--white);
+      border-color: var(--slate);
       font-weight: 700;
     }
     .cat-pill-filter {
-      background: #3B2D22;
-      color: var(--mustard);
-      border-color: var(--mustard);
+      background: var(--white);
+      color: var(--slate);
+      border-color: var(--slate);
       font-weight: 700;
     }
 
@@ -181,7 +177,7 @@
       width: 100%;
     }
     .product-card {
-      background: var(--card-bg);
+      background: var(--white);
       border: 1px solid var(--border-color);
       border-radius: 12px;
       overflow: hidden;
@@ -189,13 +185,13 @@
       flex-direction: column;
       cursor: pointer;
       position: relative;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+      box-shadow: 0 2px 8px rgba(100, 129, 133, 0.08);
     }
     .product-img {
       width: 100%;
       height: 140px;
       object-fit: cover;
-      background: #EAE5C9;
+      background: #efe6e1;
     }
     .product-info {
       padding: 10px;
@@ -214,24 +210,24 @@
       font-size: 10px;
       padding: 2px 6px;
       border-radius: 4px;
-      background: var(--cream);
-      color: var(--cocoa);
-      border: 1px solid var(--card-border);
+      background: var(--slate);
+      color: var(--white);
+      border: none;
       font-weight: 600;
     }
     .badge-area {
       font-size: 10px;
       padding: 2px 5px;
       border-radius: 4px;
-      background: #FFF6E0;
-      color: #8A5D00;
-      border: 1px solid var(--mustard);
+      background: var(--soft-pink);
+      color: var(--text-dark);
+      border: 1px solid var(--blush);
       font-weight: 600;
     }
     .auction-time-badge {
       margin-left: auto;
-      background: var(--terracotta);
-      color: #FFFFFF;
+      background: var(--sold-color);
+      color: var(--white);
       font-size: 10px;
       padding: 2px 5px;
       border-radius: 4px;
@@ -246,7 +242,7 @@
       display: -webkit-box;
       -webkit-box-orient: vertical;
       overflow: hidden;
-      color: var(--cocoa);
+      color: var(--text-dark);
       line-height: 1.35;
     }
     .product-price-row {
@@ -257,13 +253,13 @@
       flex-wrap: wrap;
     }
     .product-price {
-      color: var(--terracotta);
+      color: var(--text-dark);
       font-size: 15px;
       font-weight: 800;
     }
     .sold-badge {
-      background: var(--terracotta);
-      color: #FFFFFF;
+      background: var(--sold-color);
+      color: var(--white);
       font-size: 10px;
       padding: 2px 6px;
       border-radius: 4px;
@@ -271,7 +267,7 @@
     }
     .empty-msg {
       text-align: center;
-      color: var(--cream);
+      color: var(--sub-text);
       padding: 36px 0;
       grid-column: span 2;
       font-size: 14px;
@@ -282,7 +278,7 @@
       position: absolute;
       top: 8px;
       right: 8px;
-      background: rgba(80, 61, 46, 0.55);
+      background: rgba(100, 129, 133, 0.8);
       border: none;
       border-radius: 50%;
       width: 28px;
@@ -290,13 +286,13 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #FFFFFF;
+      color: var(--white);
       cursor: pointer;
       padding: 0;
     }
     .detail-fav-btn {
-      background: var(--cream);
-      border: 1px solid var(--card-border);
+      background: var(--cream-pink);
+      border: 1px solid var(--border-color);
       border-radius: 50%;
       width: 32px;
       height: 32px;
@@ -311,18 +307,18 @@
       width: 15px;
       height: 15px;
       fill: none;
-      stroke: #FFFFFF;
+      stroke: var(--white);
       stroke-width: 2.2;
       stroke-linecap: round;
       stroke-linejoin: round;
     }
     .detail-fav-btn .heart-icon {
-      stroke: var(--cocoa);
+      stroke: var(--slate);
     }
     .fav-btn.active .heart-icon,
     .detail-fav-btn.active .heart-icon {
-      fill: var(--terracotta);
-      stroke: var(--terracotta);
+      fill: var(--sold-color);
+      stroke: var(--sold-color);
     }
 
     /* 右下角固定刊登按鈕 (+) */
@@ -333,10 +329,10 @@
       width: 56px;
       height: 56px;
       border-radius: 50%;
-      background: var(--terracotta);
-      color: #FFFFFF;
-      border: 2.5px solid var(--cream);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      background: var(--slate);
+      color: var(--white);
+      border: 2.5px solid var(--white);
+      box-shadow: 0 4px 16px rgba(100, 129, 133, 0.4);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -352,7 +348,7 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.55);
+      background: rgba(74, 69, 66, 0.45);
       z-index: 940;
     }
     .garmin-drawer {
@@ -363,9 +359,9 @@
       transform: translateX(-50%);
       width: 100%;
       max-width: var(--max-width);
-      background: #FFFFFF;
-      border-bottom: 2px solid var(--terracotta);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+      background: var(--white);
+      border-bottom: 2px solid var(--slate);
+      box-shadow: 0 12px 28px rgba(74, 69, 66, 0.2);
       z-index: 950;
       box-sizing: border-box;
       max-height: calc(100dvh - 58px);
@@ -376,8 +372,8 @@
       align-items: center;
       justify-content: space-between;
       padding: 15px 20px;
-      border-bottom: 1px solid #EFEBD2;
-      color: var(--cocoa);
+      border-bottom: 1px solid #f0e4de;
+      color: var(--text-dark);
       font-size: 15px;
       font-weight: 600;
       cursor: pointer;
@@ -388,13 +384,13 @@
       border-right: none;
       border-top: none;
     }
-    .garmin-list-item:active { background: var(--cream); }
+    .garmin-list-item:active { background: var(--cream-pink); }
 
     .search-chip {
       display: inline-flex;
-      background: var(--cream);
-      color: var(--cocoa);
-      border: 1px solid var(--card-border);
+      background: var(--cream-pink);
+      color: var(--text-dark);
+      border: 1px solid var(--border-color);
       padding: 5px 12px;
       border-radius: 16px;
       font-size: 12px;
@@ -406,14 +402,14 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
+      background: rgba(74, 69, 66, 0.55);
       justify-content: center;
       align-items: flex-end;
       z-index: 1000;
     }
     .modal-content {
-      background: #FFFFFF;
-      color: var(--cocoa);
+      background: var(--white);
+      color: var(--text-dark);
       width: 100%;
       max-width: var(--max-width);
       border-radius: 18px 18px 0 0;
@@ -431,7 +427,7 @@
     .modal-header h3 {
       margin: 0;
       font-size: 18px;
-      color: var(--cocoa);
+      color: var(--slate);
       font-weight: 800;
       line-height: 1.3;
     }
@@ -454,16 +450,16 @@
       font-size: 12px;
       font-weight: 700;
       margin-bottom: 5px;
-      color: var(--cocoa);
+      color: var(--text-dark);
     }
     .form-group input:not([type="checkbox"]):not([type="radio"]),
     .form-group textarea,
     .form-group select {
       width: 100%;
       padding: 10px;
-      border: 1px solid var(--card-border);
-      background: #FAF8EC;
-      color: var(--cocoa);
+      border: 1px solid var(--border-color);
+      background: #fdf9f7;
+      color: var(--text-dark);
       border-radius: 8px;
       box-sizing: border-box;
       font-size: 14px;
@@ -471,8 +467,8 @@
     .submit-btn {
       width: 100%;
       padding: 12px;
-      background: var(--terracotta);
-      color: #FFFFFF;
+      background: var(--slate);
+      color: var(--white);
       border: none;
       border-radius: 10px;
       font-size: 16px;
@@ -484,19 +480,19 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      background: #FAF8EC;
+      background: #fdf9f7;
       padding: 10px;
       border-radius: 8px;
-      border: 1px solid var(--card-border);
+      border: 1px solid var(--border-color);
     }
     .spec-chip-label {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       font-size: 12.5px;
-      color: var(--cocoa);
-      background: #FFFFFF;
-      border: 1px solid var(--card-border);
+      color: var(--text-dark);
+      background: var(--white);
+      border: 1px solid var(--border-color);
       padding: 4px 8px;
       border-radius: 6px;
       cursor: pointer;
@@ -508,11 +504,11 @@
     /* 狀態篩選選單項目 */
     .drawer-menu { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
     .drawer-item {
-      background: #FAF8EC;
-      color: var(--cocoa);
+      background: #fdf9f7;
+      color: var(--text-dark);
       padding: 13px 16px;
       border-radius: 10px;
-      border: 1px solid var(--card-border);
+      border: 1px solid var(--border-color);
       font-size: 14px;
       font-weight: 700;
       display: flex;
@@ -521,22 +517,22 @@
       cursor: pointer;
     }
     .drawer-item.selected {
-      border-color: var(--terracotta);
-      background: #FFF3EE;
-      color: var(--terracotta);
+      border-color: var(--slate);
+      background: #eef3f4;
+      color: var(--slate);
     }
 
     /* 照片輪播 */
     .gallery-wrapper { position: relative; width: 100%; margin-bottom: 14px; }
     .gallery { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
     .gallery::-webkit-scrollbar { display: none; }
-    .gallery img { width: 82%; height: 230px; object-fit: cover; border-radius: 10px; flex-shrink: 0; cursor: pointer; background: #EAE5C9; }
+    .gallery img { width: 82%; height: 230px; object-fit: cover; border-radius: 10px; flex-shrink: 0; cursor: pointer; background: #efe6e1; }
     .gallery-arrow {
       position: absolute;
       top: 50%;
       transform: translateY(-50%);
-      background: rgba(80, 61, 46, 0.55);
-      color: #FFFFFF;
+      background: rgba(100, 129, 133, 0.7);
+      color: var(--white);
       border: none;
       width: 34px;
       height: 34px;
@@ -553,8 +549,8 @@
     .btn-bid-public {
       flex: 1;
       padding: 12px;
-      background: var(--terracotta);
-      color: #FFFFFF;
+      background: var(--slate);
+      color: var(--white);
       border: none;
       border-radius: 8px;
       font-size: 14px;
@@ -564,22 +560,22 @@
     .btn-bid-private {
       flex: 1;
       padding: 12px;
-      background: var(--mustard);
-      color: var(--cocoa);
-      border: none;
+      background: var(--soft-pink);
+      color: var(--text-dark);
+      border: 1px solid var(--blush);
       border-radius: 8px;
       font-size: 14px;
       font-weight: 800;
       cursor: pointer;
     }
     .bid-count-text { font-size: 12px; color: var(--sub-text); margin: 6px 0 8px 2px; }
-    .bid-history-list { background: #FAF8EC; border: 1px solid var(--card-border); border-radius: 8px; padding: 10px; font-size: 12px; margin-bottom: 12px; }
-    .bid-history-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--card-border); }
+    .bid-history-list { background: #fdf9f7; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; font-size: 12px; margin-bottom: 12px; }
+    .bid-history-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border-color); }
     .bid-history-item:last-child { border-bottom: none; }
 
     .auction-timer-box {
-      background: #FFF3EE;
-      border: 1px solid var(--terracotta);
+      background: #fdf2f0;
+      border: 1px solid var(--sold-color);
       border-radius: 8px;
       padding: 10px 12px;
       margin-bottom: 12px;
@@ -588,11 +584,11 @@
       align-items: center;
       font-size: 13px;
     }
-    .auction-countdown-text { color: var(--terracotta); font-weight: 800; font-variant-numeric: tabular-nums; }
+    .auction-countdown-text { color: var(--sold-color); font-weight: 800; font-variant-numeric: tabular-nums; }
 
     .sold-deal-box {
-      background: #FFF3EE;
-      border-left: 4px solid var(--terracotta);
+      background: #fdf2f0;
+      border-left: 4px solid var(--sold-color);
       padding: 12px;
       border-radius: 0 8px 8px 0;
       margin-bottom: 14px;
@@ -602,24 +598,24 @@
     .detail-meta { font-size: 12px; color: var(--sub-text); margin-bottom: 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .detail-desc {
       font-size: 14px;
-      color: var(--cocoa);
+      color: var(--text-dark);
       line-height: 1.6;
       white-space: pre-line;
       margin-bottom: 14px;
-      background: #FAF8EC;
-      border: 1px solid var(--card-border);
+      background: #fdf9f7;
+      border: 1px solid var(--border-color);
       padding: 12px;
       border-radius: 8px;
     }
     .action-row { display: flex; gap: 8px; margin-bottom: 14px; }
-    .share-btn { flex: 1; padding: 10px 6px; border: none; color: #FFFFFF; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .delete-btn { flex: 1; padding: 10px 6px; background: var(--terracotta); border: none; color: #FFFFFF; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .share-btn { flex: 1; padding: 10px 6px; border: none; color: var(--white); border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .delete-btn { flex: 1; padding: 10px 6px; background: var(--sold-color); border: none; color: var(--white); border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
 
     /* 留言區 */
     .comment-item { display: flex; gap: 8px; margin-bottom: 10px; font-size: 13px; }
     .comment-avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
-    .comment-body { background: #FAF8EC; border: 1px solid var(--card-border); padding: 8px 12px; border-radius: 10px; flex-grow: 1; }
-    .comment-user { font-weight: 700; margin-bottom: 2px; color: var(--teal); font-size: 12px; }
+    .comment-body { background: #fdf9f7; border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 10px; flex-grow: 1; }
+    .comment-user { font-weight: 700; margin-bottom: 2px; color: var(--slate); font-size: 12px; }
 
     /* 分頁 */
     .pagination-bar {
@@ -630,25 +626,35 @@
       margin-top: 18px;
       padding: 8px 0;
       font-size: 14px;
-      color: var(--cream);
+      color: var(--text-dark);
     }
     .page-link { cursor: pointer; padding: 2px 4px; font-weight: bold; }
     .page-link.disabled { opacity: 0.35; pointer-events: none; }
     .page-num { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 50%; }
-    .page-num.active { background: var(--terracotta); color: #FFFFFF; font-weight: bold; }
+    .page-num.active { background: var(--blush); color: var(--text-dark); font-weight: bold; }
 
-    /* 頁尾平台介紹手風琴（底色 #058789） */
+    /* 頁尾平台介紹底框（柔粉 #edafb8） */
     .b2-footer-card {
       margin: 24px 0 12px 0;
-      background: var(--teal);
-      border: 1px solid #047072;
+      background: var(--blush);
+      border: 1px solid #e09ba6;
       border-radius: 14px;
       padding: 20px 16px 18px 16px;
       text-align: center;
-      color: #FFFFFF;
+      color: var(--text-dark);
+    }
+    .b2-footer-card a[href*="line.me"] {
+      background: var(--slate) !important;
+      color: var(--white) !important;
+      border: none !important;
+    }
+    .b2-footer-card button[onclick*="shareOfficialAccountToFriends"] {
+      background: var(--cream-pink) !important;
+      color: var(--text-dark) !important;
+      border: 1px solid var(--border-color) !important;
     }
     .b2-accordion-item {
-      border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+      border-bottom: 1px solid rgba(74, 69, 66, 0.16);
     }
     .b2-accordion-item summary {
       list-style: none;
@@ -658,7 +664,7 @@
       padding: 15px 6px;
       font-size: 14px;
       font-weight: 700;
-      color: #FFFFFF;
+      color: var(--text-dark);
       cursor: pointer;
       user-select: none;
     }
@@ -668,22 +674,22 @@
     .b2-accordion-arrow {
       width: 16px;
       height: 16px;
-      color: var(--cream);
+      color: var(--text-dark);
       transition: transform 0.25s ease;
       flex-shrink: 0;
     }
     .b2-accordion-item[open] summary {
-      color: var(--mustard);
+      color: var(--slate);
     }
     .b2-accordion-item[open] .b2-accordion-arrow {
       transform: rotate(180deg);
-      color: var(--mustard);
+      color: var(--slate);
     }
     .b2-accordion-content {
       padding: 0 8px 16px 8px;
       font-size: 12.5px;
       line-height: 1.7;
-      color: var(--cream);
+      color: var(--text-dark);
       text-align: left;
     }
     .b2-accordion-content ul {
@@ -695,7 +701,7 @@
     }
     .b2-accordion-item-title {
       display: block;
-      color: #FFFFFF;
+      color: var(--slate);
       font-weight: 700;
       margin-bottom: 2px;
     }
@@ -720,7 +726,7 @@
     <!-- Header -->
     <div class="header">
       <div class="brand-logo" onclick="closeAllGarminDrawers(); resetToHome();">
-        b2! <span>寶貝市集</span>
+        b2 <span>親子市集</span>
       </div>
 
       <div class="nav-icon-group">
