@@ -877,8 +877,9 @@
       <div class="cat-pill" onclick="filterCategory('衣物/穿搭')">衣物/穿搭</div>
       <div class="cat-pill" onclick="filterCategory('繪本/書籍')">繪本/書籍</div>
       <div class="cat-pill" onclick="filterCategory('玩具/教具')">玩具/教具</div>
+      <div class="cat-pill" onclick="filterCategory('自行車/學步車')">自行車/學步車</div>
       <div class="cat-pill" onclick="filterCategory('尿布/消耗品')">尿布/消耗品</div>
-      <div class="cat-pill" onclick="filterCategory('孕婦/媽媽用品')">孕婦/媽媽用品</div>
+      <div class="cat-pill" onclick="filterCategory('孕婦')">孕婦</div>
       <div class="cat-pill" onclick="filterCategory('其他用品')">其他用品</div>
     </div>
 
@@ -1068,10 +1069,17 @@
               <option value="衣物/穿搭">衣物/穿搭</option>
               <option value="繪本/書籍">繪本/書籍</option>
               <option value="玩具/教具">玩具/教具</option>
+              <option value="自行車/學步車">自行車/學步車</option>
               <option value="尿布/消耗品">尿布/消耗品</option>
-              <option value="孕婦/媽媽用品">孕婦/媽媽用品</option>
+              <option value="孕婦">孕婦</option>
               <option value="其他用品">其他用品</option>
             </select>
+          </div>
+
+          <!-- 獨立適用年齡複選區（僅指定分類顯示，可不選） -->
+          <div class="form-group" id="p-age-group" style="display: none;">
+            <label>適用年齡（可複選，可不選）</label>
+            <div id="p-age-checkboxes" class="spec-box"></div>
           </div>
 
           <div class="form-group">
@@ -1088,7 +1096,7 @@
             <label>販售模式</label>
             <select id="p-listing-type" onchange="toggleListingTypeFields()">
               <option value="fixed" selected>固定售價（可接受私人議價）</option>
-              <option value="auction">競標拍賣（倒數計時 + 自動追價）</option>
+              <option value="auction">競標拍賣（不知道價格可設定時間底價，自由競標）</option>
             </select>
           </div>
 
@@ -1339,42 +1347,56 @@
     "宜蘭縣","花蓮縣","台東縣","離島"
   ];
 
+  const AGE_OPTIONS = ["0-6個月", "6-12個月", "1-3歲", "4-6歲", "6歲+"];
+  const AGE_ENABLED_CATEGORIES = new Set([
+    "推車/汽座",
+    "嬰兒床/寢具",
+    "餵哺/清潔",
+    "繪本/書籍",
+    "玩具/教具",
+    "自行車/學步車"
+  ]);
+
   const POST_CATEGORY_CONFIG = {
     "推車/汽座": {
       options: ["新生兒可用","可登機","雙向","單向","戰車","傘車","ISOFIX","安全帶固定","提籃","增高墊","附新生兒內襯","附雨罩/蚊帳"],
       placeholder: "例：\n品牌型號、購買年份\n輪胎磨損與布套狀況、是否已拆洗\n是否附原廠說明書或配件"
     },
     "嬰兒床/寢具": {
-      options: ["床邊床","木床","遊戲床","餐搖椅","地墊/圍欄","防踢被","枕頭/棉被","0-6個月","6-12個月","1-3歲","含床墊","已拆解"],
+      options: ["床邊床","木床","遊戲床","搖椅","地墊/圍欄","防踢被","枕頭/棉被","含床墊","已拆解"],
       placeholder: "例：\n尺寸大小、木頭有無咬痕/刮傷\n床墊有無污漬、是否已拆解方便載運"
     },
     "餵哺/清潔": {
-      options: ["電動擠乳器","手動擠乳器","消毒鍋","溫奶器","調乳器","奶瓶","副食品機/餐具","澡盆/浴架","全新未拆","已清潔消毒","需自換耗材"],
+      options: ["電動擠乳器","手動擠乳器","消毒鍋","溫奶器","調乳器","奶瓶相關","副食品機/餐具","餐椅","澡盆/浴架","已清潔消毒","需自換耗材"],
       placeholder: "例：\n購買日期與保固期限\n喇叭罩/奶嘴尺寸、配件是否齊全"
     },
     "衣物/穿搭": {
-      options: ["包屁衣","連身衣","外出服","外套/防寒","鞋子/襪子","背巾/腰凳","50-60cm","70cm","80cm","90cm","100cm+","男寶","女寶","中性"],
+      options: ["包屁衣","連身衣","外出服","外套/背心","帽子","鞋子/襪子","背巾/腰凳","50-60cm","70cm","80cm","90cm","100cm+","男寶","女寶","中性"],
       placeholder: "例：\n品牌、材質與穿過次數\n有無奶漬、黃斑或起毛球"
     },
     "繪本/書籍": {
-      options: ["布書/洗澡書","硬頁/翻翻書","有聲/點讀","中文繪本","英文繪本","育兒教養書","0-1歲","1-3歲","3歲以上","無破損塗鴉","微泛黃摺痕"],
+      options: ["布書/洗澡書","硬頁/翻翻書","有聲/點讀","中文/台語","英文","日文","其他語言","動漫","育兒教養書"],
       placeholder: "例：\n書名或套書冊數\n有無缺頁、畫記或撕裂，點讀筆是否正常"
     },
     "玩具/教具": {
-      options: ["安撫/健力架","固齒器","聲光音樂","積木/拼圖","學步/滑步車","0-6個月","6-12個月","1-2歲","2歲以上","功能正常","缺件(說明欄註明)"],
-      placeholder: "例：\n品牌型號、聲光功能是否正常\n電池是否需自備、有無外盒"
+      options: ["安撫/健力架","固齒器","聲光音樂","積木/拼圖","兒童桌椅","缺件(說明欄附註)"],
+      placeholder: "例：\n品牌型號、聲光功能是否正常\n電池是否需自備、有無外盒與缺件說明"
+    },
+    "自行車/學步車": {
+      options: ["學步車","滑步車/平衡車","三輪車","童車/自行車","滑板車","安全帽/護具","可折疊","缺件(說明欄附註)"],
+      placeholder: "例：\n輪胎吋數、煞車與零件狀況\n是否有輔助輪或安全帽配件"
     },
     "尿布/消耗品": {
-      options: ["黏貼型","褲型","NB","S","M","L","XL","XXL","濕紙巾","奶粉/副食品","乳液/屁屁膏","全新未開封","效期大於半年","效期3-6個月"],
+      options: ["黏貼型","褲型","NB","S","M","L","XL","XXL","濕紙巾","奶粉/副食品","乳液/屁屁膏","效期大於半年","效期3-6個月"],
       placeholder: "例：\n品牌、片數/包數\n有效期限（務必填寫）\n保存環境是否乾燥陰涼"
     },
-    "孕婦/媽媽用品": {
-      options: ["孕婦裝/哺乳衣","托腹帶","月亮枕/哺乳枕","溢乳墊/儲乳袋","待產包","束腹/骨盆帶","妊辰霜/油","媽媽包","全新未開封","已清洗","效期大於半年"],
+    "孕婦": {
+      options: ["孕婦裝/哺乳衣","托腹帶","月亮枕/哺乳枕","溢乳墊/儲乳袋","待產包","束腹/骨盆帶","妊辰霜/油","媽媽包","胎教","已清洗","效期大於半年"],
       placeholder: "例：\n尺寸(S/M/L/XL)、使用期間\n剩餘容量或片數、有無效期"
     },
     "其他用品": {
-      options: ["寶寶攝影機","防走失背包","耳溫槍/吸鼻器","安全門欄/防撞","外出防蚊","全新","功能正常"],
-      placeholder: "例：\n品牌型號、購買時間\n功能狀況與配件是否齊全"
+      options: ["寶寶攝影機","防走失背包","耳溫槍/吸鼻器","安全門欄/防撞","外出防蚊","書櫃","收納櫃","有缺件(說明欄補充)"],
+      placeholder: "例：\n品牌型號、購買時間\n功能狀況、尺寸與缺件補充說明"
     }
   };
 
@@ -1427,11 +1449,31 @@
     if (box) box.style.display = hasMeetup ? 'block' : 'none';
   }
 
+  function initAgeCheckboxes() {
+    const box = document.getElementById('p-age-checkboxes');
+    if (!box || box.dataset.ready === '1') return;
+    box.innerHTML = AGE_OPTIONS.map(age => `
+      <label class="spec-chip-label"><input type="checkbox" name="p-age-opt" value="${age}"> ${age}</label>
+    `).join('');
+    box.dataset.ready = '1';
+  }
+
   function handlePostCategoryChange() {
     const cat = document.getElementById('p-category')?.value;
+    const ageGroup = document.getElementById('p-age-group');
     const box = document.getElementById('p-spec-checkboxes');
     const desc = document.getElementById('p-desc');
     const cfg = POST_CATEGORY_CONFIG[cat] || POST_CATEGORY_CONFIG["其他用品"];
+
+    initAgeCheckboxes();
+    if (ageGroup) {
+      const showAge = AGE_ENABLED_CATEGORIES.has(cat);
+      ageGroup.style.display = showAge ? 'block' : 'none';
+      if (!showAge) {
+        document.querySelectorAll('input[name="p-age-opt"]').forEach(el => { el.checked = false; });
+      }
+    }
+
     if (desc) desc.placeholder = cfg.placeholder;
     if (box) {
       box.innerHTML = cfg.options.map(opt => `
@@ -1666,9 +1708,13 @@
         imageUrls.push(supabaseClient.storage.from('products').getPublicUrl(name).data.publicUrl);
       }
 
+      const ages = Array.from(document.querySelectorAll('input[name="p-age-opt"]:checked')).map(el => el.value);
       const specs = Array.from(document.querySelectorAll('input[name="p-spec-opt"]:checked')).map(el => el.value);
       const rawDesc = document.getElementById('p-desc').value.trim();
-      const finalDesc = specs.length ? `${specs.join(' / ')}\n${rawDesc}` : rawDesc;
+      const headerLines = [];
+      if (ages.length) headerLines.push(`適用年齡：${ages.join(', ')}`);
+      if (specs.length) headerLines.push(specs.join(' / '));
+      const finalDesc = headerLines.length ? `${headerLines.join('\n')}\n${rawDesc}` : rawDesc;
       const areas = Array.from(document.querySelectorAll('input[name="p-area"]:checked')).map(el => el.value).join(', ');
       const finalImages = imageUrls.length ? imageUrls : [`${SITE_BASE_URL}/product-image.png`];
 
