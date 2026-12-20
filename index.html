@@ -637,7 +637,7 @@
     .b2-footer-card {
       margin: 24px 0 12px 0;
       background: var(--blush);
-      border: 1px solid #e09ba6;
+      border: 1px solid #9bb6ba;
       border-radius: 14px;
       padding: 20px 16px 18px 16px;
       text-align: center;
@@ -715,17 +715,69 @@
     #post-modal .modal-content {
       background: #efe6e1 !important;
     }
+    /* 1. 下方頁尾區塊改為 #9bb6ba，文字與箭頭統一白色 */
+    .b2-footer-card {
+      background: #9bb6ba !important;
+      border: 1px solid #8aa6aa !important;
+      color: #FFFFFF !important;
+    }
+    .b2-accordion-item {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.35) !important;
+    }
+    .b2-accordion-item summary,
+    .b2-accordion-arrow,
+    .b2-accordion-item[open] summary,
+    .b2-accordion-item[open] .b2-accordion-arrow,
+    .b2-accordion-content,
+    .b2-accordion-item-title {
+      color: #FFFFFF !important;
+    }
+
+    /* 2. 右下方圓圈 + 按鈕改為粉色 #edafb8 */
+    .fab-post-btn {
+      background: #edafb8 !important;
+      color: #FFFFFF !important;
+      border: 2.5px solid #FFFFFF !important;
+      box-shadow: 0 4px 16px rgba(237, 175, 184, 0.45) !important;
+    }
+
+    /* 3 & 4. 首頁與商品詳情頁的追蹤愛心統一設計，點選後愛心變白色實心 */
+    .detail-fav-btn {
+      background: rgba(100, 129, 133, 0.8) !important;
+      border: none !important;
+      width: 28px !important;
+      height: 28px !important;
+    }
+    .detail-fav-btn .heart-icon {
+      stroke: #FFFFFF !important;
+    }
+    .fav-btn.active .heart-icon,
+    .detail-fav-btn.active .heart-icon {
+      fill: #FFFFFF !important;
+      stroke: #FFFFFF !important;
+    }
+    /* 電腦版（螢幕寬度大於 480px）兩側背景圖 */
+    @media (min-width: 481px) {
+      html, body {
+        background-image: url('./b2-backgroundv1.png') !important;
+        background-size: cover !important;
+        background-position: center !important;
+        background-attachment: fixed !important;
+        background-repeat: no-repeat !important;
+      }
+    }
   </style>
 </head>
 <body>
 
 <div class="app-container">
   <!-- 啟動載入畫面 -->
-  <div id="loading-screen" style="position: fixed; inset: 0; background: #648185; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
-    <div style="font-size: 36px; font-weight: 900; color: #FFFFFF; letter-spacing: 1px; margin-bottom: 12px;">
+  <div id="loading-screen" style="position: fixed; inset: 0; background: #648185; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; box-sizing: border-box;">
+    <div style="font-size: 36px; font-weight: 900; color: #FFFFFF; letter-spacing: 1px; margin-bottom: 20px;">
       b2 親子市集
     </div>
-    <div style="font-size: 14px; color: #FFFFFF; font-weight: 600; opacity: 0.9;">載入商品中...</div>
+    <img src="./loading-sticker.png" alt="b2 親子市集" style="width: 210px; max-width: 65vw; height: auto; display: block; object-fit: contain; margin-bottom: 20px;" />
+    <div style="font-size: 14px; color: #FFFFFF; font-weight: 600; opacity: 0.9;">載入中...</div>
   </div>
 
   <div id="app" style="display: none;">
@@ -1194,7 +1246,7 @@
           <div id="comments-list"></div>
           <div style="display: flex; gap: 8px; margin-top: 8px;">
             <input type="text" id="c-input" placeholder="輸入留言發問..." onkeydown="if(event.key==='Enter') postComment()" style="flex: 1; padding: 9px 12px; border: 1px solid var(--border-color); background: #FAF8EC; border-radius: 8px;">
-            <button type="button" onclick="postComment()" style="background: var(--teal); color: #FFFFFF; border: none; border-radius: 8px; padding: 0 16px; font-weight: bold; cursor: pointer;">送出</button>
+            <button type="button" onclick="postComment()" style="background: var(--teal); color: #648185; border: none; border-radius: 8px; padding: 0 16px; font-weight: bold; cursor: pointer;">送出</button>
           </div>
         </div>
       </div>
@@ -1338,7 +1390,7 @@
     return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
 
-  function sanitizeUrl(url, fallback = './icon.png') {
+  function sanitizeUrl(url, fallback = './product-image.png') {
     const raw = String(url || '').trim();
     if (!raw) return fallback;
     if (raw.startsWith('./') || raw.startsWith('/')) return escapeHtml(raw);
@@ -1618,7 +1670,7 @@
       const rawDesc = document.getElementById('p-desc').value.trim();
       const finalDesc = specs.length ? `${specs.join(' / ')}\n${rawDesc}` : rawDesc;
       const areas = Array.from(document.querySelectorAll('input[name="p-area"]:checked')).map(el => el.value).join(', ');
-      const finalImages = imageUrls.length ? imageUrls : [`${SITE_BASE_URL}/icon.png`];
+      const finalImages = imageUrls.length ? imageUrls : [`${SITE_BASE_URL}/product-image.png`];
 
       const { error } = await supabaseClient.from('products').insert({
         category: document.getElementById('p-category').value,
@@ -1667,7 +1719,7 @@
     document.getElementById('d-desc').innerText = p.description || '賣家未填寫說明。';
     document.getElementById('d-fav-btn').classList.toggle('active', myFavorites.has(String(p.id)));
 
-    const imgs = p.image_urls?.length ? p.image_urls : [p.image_url || './icon.png'];
+    const imgs = p.image_urls?.length ? p.image_urls : [p.image_url || './product-image.png'];
     document.getElementById('d-gallery').innerHTML = imgs.map(u => `<img src="${sanitizeUrl(u)}" onclick="openLightbox('${sanitizeUrl(u)}')">`).join('');
 
     const isSold = p.status === 'sold';
