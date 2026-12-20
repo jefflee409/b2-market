@@ -1202,8 +1202,27 @@
         </div>
 
         <div id="d-sold-deal-box" class="sold-deal-box" style="display: none;">
-          <div>此商品已由 <strong id="d-buyer-name" style="color: var(--terracotta);"></strong> 得標</div>
+          <div>此商品已由 <strong id="d-buyer-name" style="color: var(--sold-color);"></strong> 得標</div>
           <div id="d-deal-time" style="font-size: 12px; color: var(--sub-text); margin-top: 4px;"></div>
+          <div id="d-deal-status-text" style="font-size: 12px; color: #648185; margin-top: 6px; font-weight: bold;"></div>
+
+          <button id="d-confirm-deal-btn" onclick="handleConfirmDeal()" style="display: none; margin-top: 10px; width: 100%; padding: 10px; background: #648185; color: #FFFFFF; border: none; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer;">
+            確認收到商品（完成交易）
+          </button>
+
+          <div id="d-rate-inline-box" style="display: none; background: #FFFFFF; border: 1px solid #648185; border-radius: 8px; padding: 10px; margin-top: 10px;">
+            <div id="d-rate-inline-title" style="font-size: 12px; color: #648185; font-weight: bold; margin-bottom: 8px;">評價對方：</div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 10px; font-size: 13px;">
+              <label style="cursor:pointer;"><input type="radio" name="deal-rating-star" value="1"> 1星</label>
+              <label style="cursor:pointer;"><input type="radio" name="deal-rating-star" value="2"> 2星</label>
+              <label style="cursor:pointer;"><input type="radio" name="deal-rating-star" value="3"> 3星</label>
+              <label style="cursor:pointer;"><input type="radio" name="deal-rating-star" value="4"> 4星</label>
+              <label style="cursor:pointer;"><input type="radio" name="deal-rating-star" value="5" checked> 5星</label>
+            </div>
+            <button type="button" id="d-rate-submit-btn" onclick="submitInlineRating()" style="width: 100%; padding: 9px; background: #648185; color: #FFFFFF; border: none; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer;">
+              送出評價
+            </button>
+          </div>
         </div>
 
         <div id="d-auction-timer-box" class="auction-timer-box" style="display: none;">
@@ -1239,12 +1258,13 @@
         <div id="d-desc" class="detail-desc"></div>
         <div id="d-action-row" class="action-row"></div>
 
-        <!-- 管理員控制台 -->
-        <div id="d-admin-panel" style="display: none; margin-bottom: 14px; padding: 10px; background: #FFF3EE; border: 1px dashed var(--terracotta); border-radius: 8px;">
-          <div style="font-size: 11px; color: var(--terracotta); font-weight: bold; margin-bottom: 8px;">管理員控制台</div>
-          <div style="display: flex; gap: 8px;">
-            <button type="button" onclick="handleAdminAction('toggle_pin')" style="flex:1; padding:8px; background:#FFFFFF; color:var(--cocoa); border:1px solid var(--border-color); border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">置頂/取消</button>
-            <button type="button" onclick="handleAdminAction('force_delete')" style="flex:1; padding:8px; background:var(--terracotta); color:#FFFFFF; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">強制刪除</button>
+        <!-- 管理員控制台（含特約標章、置頂商品、強制刪除） -->
+        <div id="d-admin-panel" style="display: none; margin-bottom: 14px; padding: 10px; background: #fdf9f7; border: 1px dashed #648185; border-radius: 8px;">
+          <div style="font-size: 11px; color: #648185; font-weight: bold; margin-bottom: 8px;">管理員控制台（僅管理員可見）</div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="admin-verify-btn" onclick="handleAdminAction('toggle_verify')" style="flex:1; padding:8px; background:#FFFFFF; color:#648185; border:1px solid #648185; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">設為特約賣家</button>
+            <button type="button" id="admin-pin-btn" onclick="handleAdminAction('toggle_pin')" style="flex:1; padding:8px; background:#FFFFFF; color:#648185; border:1px solid #648185; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">置頂商品</button>
+            <button type="button" onclick="handleAdminAction('force_delete')" style="flex:1; padding:8px; background:#d56c6c; color:#FFFFFF; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">強制刪除</button>
           </div>
         </div>
 
@@ -1301,12 +1321,26 @@
       <img id="lightbox-img" src="" alt="大圖">
     </div>
 
-    <!-- 自訂提示視窗 -->
+    <!-- 自訂提示視窗（Header 與按鈕 #648185） -->
     <div id="b2-alert-modal" style="display:none; position:fixed; inset:0; background:rgba(80,61,46,0.6); z-index:100010; align-items:center; justify-content:center; padding:24px;">
       <div style="width:100%; max-width:340px; background:#FFFFFF; border-radius:14px; overflow:hidden; text-align:center;">
-        <div style="background:#058789; padding:11px; color:#FFFFFF; font-size:14px; font-weight:bold;">b2! 寶貝市集</div>
-        <div id="b2-alert-text" style="padding:22px 18px; color:#503D2E; font-size:15px; font-weight:600; white-space:pre-line; line-height:1.5;"></div>
-        <div style="padding:0 16px 16px;"><button type="button" onclick="document.getElementById('b2-alert-modal').style.display='none'" style="width:100%; padding:11px; background:#058789; color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">確定</button></div>
+        <div style="background:#648185; padding:11px; color:#FFFFFF; font-size:14px; font-weight:bold;">b2 親子市集</div>
+        <div id="b2-alert-text" style="padding:22px 18px; color:#4a4542; font-size:15px; font-weight:600; white-space:pre-line; line-height:1.5;"></div>
+        <div style="padding:0 16px 16px;">
+          <button type="button" onclick="document.getElementById('b2-alert-modal').style.display='none'" style="width:100%; padding:11px; background:#648185; color:#FFFFFF; border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">確定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 自訂確認視窗（取消 / 確定，比照 bo-market 流程） -->
+    <div id="b2-confirm-modal" style="display:none; position:fixed; inset:0; background:rgba(80,61,46,0.6); z-index:100015; align-items:center; justify-content:center; padding:24px;">
+      <div style="width:100%; max-width:340px; background:#FFFFFF; border-radius:14px; overflow:hidden; text-align:center;">
+        <div style="background:#648185; padding:11px; color:#FFFFFF; font-size:14px; font-weight:bold;">b2 親子市集</div>
+        <div id="b2-confirm-text" style="padding:22px 18px; color:#4a4542; font-size:15px; font-weight:600; white-space:pre-line; line-height:1.5;"></div>
+        <div style="padding:0 16px 16px; display:flex; gap:10px;">
+          <button type="button" id="b2-confirm-cancel-btn" style="flex:1; padding:11px; background:#E5E5E5; color:#555555; border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">取消</button>
+          <button type="button" id="b2-confirm-ok-btn" style="flex:1; padding:11px; background:#648185; color:#FFFFFF; border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">確定</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1779,8 +1813,8 @@
 
     const canDelete = currentUserId && String(p.seller_id) === String(currentUserId) && !isSold;
     document.getElementById('d-action-row').innerHTML = `
-      <button class="share-btn" style="background:#06C755;" onclick="shareProductFlexCard(activeProductData)">分享給好友</button>
       <button class="share-btn" style="background:#1877F2;" onclick="copyShareToGroupFormat(activeProductData)">分享到社團</button>
+      <button class="share-btn" style="background:#06C755;" onclick="shareProductFlexCard(activeProductData)">分享給好友</button>
       ${canDelete ? `<button class="delete-btn" onclick="deleteProduct(${p.id})">刪除下架</button>` : ''}
     `;
 
@@ -1825,15 +1859,102 @@
       closeModal('detail-modal'); loadProducts(currentPage);
     }
   }
+  /* A. 確認視窗（取消 / 確定） */
+  window.b2Confirm = function(msg) {
+    return new Promise(resolve => {
+      const m = document.getElementById('b2-confirm-modal');
+      const t = document.getElementById('b2-confirm-text');
+      const okBtn = document.getElementById('b2-confirm-ok-btn');
+      const cancelBtn = document.getElementById('b2-confirm-cancel-btn');
+      if (!m || !t) return resolve(window.confirm(msg));
+      t.innerText = String(msg ?? '');
+      m.style.display = 'flex';
+      okBtn.onclick = () => { m.style.display = 'none'; resolve(true); };
+      cancelBtn.onclick = () => { m.style.display = 'none'; resolve(false); };
+    });
+  };
 
-  async function handleBuyDirect() { if (!currentUserId) return alert('請先登入 LINE'); alert('直接購買流程已就緒，可串接 RPC 函式與 LINE 推播。'); }
-  function handlePrivateOffer() { if (!currentUserId) return alert('請先登入 LINE'); openModal('private-bid-modal'); }
-  async function submitPrivateOffer(e) {
-    e.preventDefault();
-    const amount = Number(document.getElementById('private-bid-amount').value);
-    await supabaseClient.from('bids').insert({ product_id: Number(activeProductId), user_id: currentUserId, bid_amount: amount, is_private: true });
-    closeModal('private-bid-modal');
-    alert(`已送出私人議價 NT$ ${amount.toLocaleString()}`);
+  /* B. 直接購買（確認價格 → 確定/取消 → 更新為已售出） */
+  async function handleBuyDirect() {
+    if (!currentUserId) return alert('請先登入 LINE');
+    if (!activeProductData) return;
+
+    const priceVal = Number(activeProductData.price);
+    const ok = await b2Confirm(`價格 NT$ ${priceVal.toLocaleString()}\n確定購買？`);
+    if (!ok) return;
+
+    const { error } = await supabaseClient
+      .from('products')
+      .update({
+        status: 'sold',
+        buyer_id: String(currentUserId),
+        final_price: priceVal,
+        sold_at: new Date().toISOString(),
+        deal_status: 'pending_delivery'
+      })
+      .eq('id', Number(activeProductData.id))
+      .eq('status', 'active');
+
+    if (error) return alert('購買失敗：' + error.message);
+
+    alert('購買成功！商品已標記為已售出。');
+    await openDetailModal(activeProductData.id);
+    await loadProducts(currentPage);
+  }
+  /* C. 買家確認收到商品 + 1~5 星評價 */
+  async function handleConfirmDeal() {
+    if (!activeProductData || !currentUserId) return;
+    if (!await b2Confirm('確認已收到商品且規格無誤，並完成此筆交易？')) return;
+    const { error } = await supabaseClient
+      .from('products')
+      .update({ deal_status: 'completed' })
+      .eq('id', Number(activeProductData.id));
+    if (error) return alert('操作失敗：' + error.message);
+    alert('已確認收貨，交易完成！現在可以給予對方星等評價。');
+    await openDetailModal(activeProductData.id);
+  }
+
+  async function submitInlineRating() {
+    if (!activeProductData || !currentUserId) return;
+    const selected = document.querySelector('input[name="deal-rating-star"]:checked');
+    const score = selected ? Number(selected.value) : 5;
+    const isSeller = String(activeProductData.seller_id) === String(currentUserId);
+    const targetId = isSeller ? String(activeProductData.buyer_id) : String(activeProductData.seller_id);
+    if (!await b2Confirm(`確定給予${isSeller ? '買家' : '賣家'}「${score} 星」評價嗎？送出後無法修改。`)) return;
+
+    const { error } = await supabaseClient.from('reviews').insert({
+      product_id: Number(activeProductData.id),
+      reviewer_id: String(currentUserId),
+      reviewee_id: targetId,
+      target_user_id: targetId,
+      rating: score,
+      score: score
+    });
+    if (error) return alert('評價失敗：' + error.message);
+    alert('評價已送出！');
+    await openDetailModal(activeProductData.id);
+  }
+
+  /* D. 管理員動作（新增特約賣家切換） */
+  async function handleAdminAction(action) {
+    if (!isCurrentUserAdmin || !activeProductData) return;
+    if (action === 'toggle_verify') {
+      const { data: u } = await supabaseClient.from('users').select('is_verified_seller').eq('line_id', activeProductData.seller_id).maybeSingle();
+      const nextVal = !Boolean(u?.is_verified_seller);
+      await supabaseClient.from('users').update({ is_verified_seller: nextVal }).eq('line_id', activeProductData.seller_id);
+      alert(nextVal ? '已設為特約賣家' : '已取消特約標章');
+      openDetailModal(activeProductData.id);
+    } else if (action === 'toggle_pin') {
+      await supabaseClient.from('products').update({ is_pinned: !activeProductData.is_pinned }).eq('id', activeProductData.id);
+      alert('已更新置頂狀態');
+      openDetailModal(activeProductData.id);
+      loadProducts(currentPage);
+    } else if (action === 'force_delete') {
+      if (!await b2Confirm('【管理員強制刪除】確定要徹底刪除此商品嗎？')) return;
+      await supabaseClient.from('products').delete().eq('id', activeProductData.id);
+      closeModal('detail-modal');
+      loadProducts(currentPage);
+    }
   }
   async function handleAuctionBidSubmit() { if (!currentUserId) return alert('請先登入 LINE'); alert('競標出價流程已就緒，可串接自動追價 RPC 函式。'); }
 
@@ -1864,31 +1985,51 @@
   }
 
   async function shareProductFlexCard(product) {
+    if (!product) return;
     const url = `https://liff.line.me/${MY_LIFF_ID}?p=${product.id}`;
-    if (typeof liff !== 'undefined' && liff.isApiAvailable('shareTargetPicker') && liff.isLoggedIn()) {
-      await liff.shareTargetPicker([{
-        type: 'flex',
-        altText: `【b2! 寶貝市集】${product.title}`,
-        contents: {
-          type: 'bubble',
-          hero: { type: 'image', url: product.image_url || `${SITE_BASE_URL}/icon.png`, size: 'full', aspectRatio: '4:3', aspectMode: 'cover' },
-          body: {
-            type: 'box', layout: 'vertical', backgroundColor: '#F0ECC9',
-            contents: [
-              { type: 'text', text: product.title, weight: 'bold', size: 'md', color: '#503D2E', wrap: true },
-              { type: 'text', text: `NT$ ${Number(product.price).toLocaleString()}`, weight: 'bold', size: 'lg', color: '#D54B1A', margin: 'sm' }
-            ]
-          },
-          footer: {
-            type: 'box', layout: 'vertical', backgroundColor: '#F0ECC9',
-            contents: [{ type: 'button', style: 'primary', color: '#058789', action: { type: 'uri', label: '查看商品詳情', uri: url } }]
-          }
+    const rawImg = product.image_urls?.[0] || product.image_url || `${SITE_BASE_URL}/product-image.png`;
+    const heroImg = /^https:\/\//i.test(rawImg) ? rawImg : `${SITE_BASE_URL}/product-image.png`;
+
+    const flexMessage = {
+      type: 'flex',
+      altText: `【b2 親子市集】${product.title}（NT$ ${Number(product.price).toLocaleString()}）`,
+      contents: {
+        type: 'bubble',
+        size: 'kilo',
+        hero: {
+          type: 'image', url: heroImg, size: 'full', aspectRatio: '4:3', aspectMode: 'cover',
+          action: { type: 'uri', label: '查看商品', uri: url }
+        },
+        body: {
+          type: 'box', layout: 'vertical', backgroundColor: '#f7e1d7', paddingAll: '14px', spacing: 'sm',
+          contents: [
+            { type: 'text', text: `${product.category || '親子用品'}｜${product.condition || ''}`, size: 'xxs', color: '#648185', weight: 'bold' },
+            { type: 'text', text: product.title || 'b2 親子好物', weight: 'bold', size: 'md', color: '#4a4542', wrap: true, maxLines: 2 },
+            { type: 'text', text: `NT$ ${Number(product.price).toLocaleString()}`, weight: 'bold', size: 'lg', color: '#648185' }
+          ]
+        },
+        footer: {
+          type: 'box', layout: 'vertical', backgroundColor: '#f7e1d7', paddingAll: '12px',
+          contents: [
+            { type: 'button', style: 'primary', color: '#648185', action: { type: 'uri', label: '查看商品詳情', uri: url } }
+          ]
         }
-      }]);
-      return;
+      }
+    };
+
+    try {
+      if (typeof liff !== 'undefined' && liff.isApiAvailable('shareTargetPicker')) {
+        if (!liff.isLoggedIn()) { liff.login({ redirectUri: url }); return; }
+        const res = await liff.shareTargetPicker([flexMessage]);
+        if (res) alert('已成功分享商品泡泡圖卡給好友！');
+        return;
+      }
+    } catch (err) {
+      console.warn('shareTargetPicker 失敗:', err);
     }
+
     await navigator.clipboard.writeText(url).catch(() => {});
-    alert(`已複製商品連結：\n${url}`);
+    alert(`目前環境不支援直接開啟 LINE 分享，已複製商品連結：\n${url}`);
   }
 
   async function handleUserBadgeClick() {
