@@ -1314,7 +1314,40 @@
         <button type="button" onclick="openOfficialLine()" class="submit-btn">前往官方 LINE 留言</button>
       </div>
     </div>
+    <!-- 賣家名片 Modal -->
+    <div id="seller-profile-modal" class="modal" style="z-index: 1080;">
+      <div class="modal-content" style="text-align: center;">
+        <div class="modal-header">
+          <h3>賣家資訊</h3>
+          <button class="close-btn" onclick="closeModal('seller-profile-modal')">✕</button>
+        </div>
+        <div style="background: #fdf9f7; border: 1px solid #e4ccc1; border-radius: 12px; padding: 18px 14px; margin-bottom: 14px;">
+          <div id="sp-name" style="font-size: 19px; font-weight: 900; color: #648185; margin-bottom: 6px;"></div>
+          <div id="sp-badge" style="display: none; margin-bottom: 8px;">
+            <span style="background: #648185; color: #FFFFFF; font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 10px;">✓ 特約認證賣家</span>
+          </div>
+          <div style="display: flex; justify-content: center; gap: 20px; margin-top: 10px; font-size: 13px; color: #4a4542;">
+            <div>成交筆數<br><strong id="sp-sales-count" style="font-size: 17px; color: #648185;">0</strong> 筆</div>
+            <div>平均評價<br><strong id="sp-rating-text" style="font-size: 17px; color: #E3A72F;">尚無</strong></div>
+          </div>
+        </div>
+        <button type="button" id="sp-view-items-btn" class="submit-btn" style="background: #648185;">查看賣家的全部商品</button>
+      </div>
+    </div>
 
+    <!-- 分享到社團預覽 Modal（比照 bo-market 樣式） -->
+    <div id="group-share-modal" class="modal" style="z-index: 100020; align-items: center; padding: 20px;">
+      <div style="width: 100%; max-width: 380px; background: #FFFFFF; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.3);">
+        <div style="background: #648185; padding: 12px; color: #FFFFFF; font-size: 14px; font-weight: bold; text-align: center;">b2 親子市集</div>
+        <div style="padding: 16px;">
+          <div id="group-share-preview" style="background: #f5f5f5; border: 1px solid #e0e0e0; border-radius: 10px; padding: 12px; font-size: 13px; color: #333333; line-height: 1.6; white-space: pre-line; max-height: 260px; overflow-y: auto; text-align: left;"></div>
+          <div style="font-size: 14px; font-weight: 800; color: #4a4542; text-align: center; margin: 14px 0 10px;">
+            已複製格式，可直接貼到 FB 或其他社團
+          </div>
+          <button type="button" onclick="closeModal('group-share-modal')" style="width: 100%; padding: 11px; background: #648185; color: #FFFFFF; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer;">確定</button>
+        </div>
+      </div>
+    </div>
     <!-- Lightbox -->
     <div id="lightbox-modal" onclick="closeLightbox()">
       <button class="lightbox-close" onclick="closeLightbox()">✕</button>
@@ -1367,6 +1400,8 @@
   let currentCategory = "全部";
   let currentFilterStatus = "all";
   let currentSearchKeyword = "";
+  let currentSellerFilterId = "";
+  let currentSellerFilterName = "";
   let activeGarminDrawer = null;
   let myFavorites = new Set();
   const PAGE_SIZE = 20;
@@ -1585,6 +1620,7 @@
   /* ================= 6. 商品讀取、篩選、分頁 ================= */
   function resetToHome() {
     currentCategory = "全部"; currentFilterStatus = "all"; currentSearchKeyword = "";
+    currentSellerFilterId = ""; currentSellerFilterName = "";
     document.getElementById('status-filter-pill').innerText = "☰ 全部商品";
     document.querySelectorAll('.category-bar .cat-pill:not(.cat-pill-filter)').forEach(el => el.classList.toggle('active', el.innerText.trim() === '全部類別'));
     loadProducts(1);
@@ -1646,9 +1682,26 @@
     } else if (currentFilterStatus === 'sold') {
       query = query.eq('status', 'sold');
     }
+    if (currentSellerFilterId) {
+      query = query.eq('seller_id', currentSellerFilterId);
+    }
     if (currentCategory !== "全部") query = query.eq('category', currentCategory);
-    if (currentSearchKeyword) query = query.or(`title.ilike.%${currentSearchKeyword}%,description.ilike.%${currentSearchKeyword}%,trading_areas.ilike.%${currentSearchKeyword}%`);
-
+    if (currentSearchKeyword) {
+      const { data: matchedUsers } = await supabaseClient
+        .from('users')
+        .select('line_id')
+        .ilike('display_name', `%${currentSearchKeyword}%`);
+      const sellerIds = (matchedUsers || []).map(u => u.line_id).filter(Boolean);
+      const orConditions = [
+        `title.ilike.%${currentSearchKeyword}%`,
+        `description.ilike.%${currentSearchKeyword}%`,
+        `trading_areas.ilike.%${currentSearchKeyword}%`
+      ];
+      if (sellerIds.length) {
+        orConditions.push(`seller_id.in.(${sellerIds.join(',')})`);
+      }
+      query = query.or(orConditions.join(','));
+    }
     const { data: products, count, error } = await query;
     if (error) { container.innerHTML = '<div class="empty-msg">載入失敗（請確認 Supabase URL/KEY 已設定）</div>'; return; }
     if (!products?.length) { container.innerHTML = '<div class="empty-msg">目前查無符合條件的商品</div>'; return; }
@@ -1782,14 +1835,88 @@
     }
   }
 
-  /* ================= 8. 商品詳情、收藏、分享、留言 ================= */
+  /* ================= 8. 確認視窗、商品詳情、賣家名片、交易、分享、留言 ================= */
+
+  /* 雙按鈕確認視窗（取消 / 確定） */
+  window.b2Confirm = function(msg) {
+    return new Promise(resolve => {
+      const m = document.getElementById('b2-confirm-modal');
+      const t = document.getElementById('b2-confirm-text');
+      const okBtn = document.getElementById('b2-confirm-ok-btn');
+      const cancelBtn = document.getElementById('b2-confirm-cancel-btn');
+      if (!m || !t) return resolve(window.confirm(msg));
+      t.innerText = String(msg ?? '');
+      m.style.display = 'flex';
+      okBtn.onclick = () => { m.style.display = 'none'; resolve(true); };
+      cancelBtn.onclick = () => { m.style.display = 'none'; resolve(false); };
+    });
+  };
+
+  /* 呼叫 Supabase Edge Function 發送 LINE 推播 */
+  async function sendLineDealNotification(payload) {
+    try {
+      await fetch(`${SUPABASE_URL}/functions/v1/notify-line`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {
+      console.warn('LINE 通知發送略過:', e);
+    }
+  }
+
+  /* 賣家名片 & 只看賣家商品 */
+  async function openSellerProfile(sellerId, sellerName, avgRating, reviewCount, isVerified) {
+    document.getElementById('sp-name').innerText = sellerName || 'b2 會員';
+    document.getElementById('sp-badge').style.display = isVerified ? 'block' : 'none';
+    document.getElementById('sp-rating-text').innerText = reviewCount > 0 ? `★ ${avgRating} (${reviewCount})` : '尚無';
+
+    const { count } = await supabaseClient
+      .from('products')
+      .select('id', { count: 'exact', head: true })
+      .eq('seller_id', sellerId)
+      .eq('status', 'sold');
+    document.getElementById('sp-sales-count').innerText = String(count || 0);
+
+    document.getElementById('sp-view-items-btn').onclick = () => {
+      currentSellerFilterId = sellerId;
+      currentSellerFilterName = sellerName || '賣家';
+      currentFilterStatus = 'all';
+      currentCategory = '全部';
+      document.getElementById('status-filter-pill').innerText = `☰ 賣家：${currentSellerFilterName}`;
+      closeModal('seller-profile-modal');
+      closeModal('detail-modal');
+      loadProducts(1);
+    };
+    openModal('seller-profile-modal');
+  }
+
+  /* 商品詳情頁（含賣家名片、倒數、出價/議價紀錄、評價、管理員） */
   async function openDetailModal(id) {
     activeProductId = id;
     openModal('detail-modal');
+    if (auctionTimerInterval) clearInterval(auctionTimerInterval);
+
     const { data: p, error } = await supabaseClient.from('products').select('*').eq('id', Number(id)).maybeSingle();
     if (error || !p) { closeModal('detail-modal'); alert('找不到此商品'); return; }
     activeProductData = p;
 
+    // 1. 撈取賣家資訊與評價
+    const { data: sellerInfo } = await supabaseClient.from('users').select('line_id, display_name, is_verified_seller').eq('line_id', p.seller_id).maybeSingle();
+    const { data: sellerReviews } = await supabaseClient.from('reviews').select('rating').eq('target_user_id', p.seller_id);
+    const reviewCount = sellerReviews?.length || 0;
+    const avgRating = reviewCount ? (sellerReviews.reduce((s, r) => s + Number(r.rating || 0), 0) / reviewCount).toFixed(1) : '尚無';
+    const sellerDisplayName = sellerInfo?.display_name || 'b2 會員';
+    const isVerified = Boolean(sellerInfo?.is_verified_seller);
+
+    document.getElementById('d-seller-name').innerHTML =
+      `<button type="button" onclick="openSellerProfile('${escapeHtml(p.seller_id)}','${escapeHtml(sellerDisplayName)}','${avgRating}',${reviewCount},${isVerified})" style="background:none;border:none;padding:0;color:#648185;font-weight:800;text-decoration:underline;cursor:pointer;font-size:13px;">${escapeHtml(sellerDisplayName)}</button>${isVerified ? ' <span style="background:#648185;color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;">特約</span>' : ''}`;
+    document.getElementById('d-seller-rating').innerText = reviewCount ? `★ ${avgRating} (${reviewCount} 筆)` : '';
+
+    // 2. 基本商品欄位
     document.getElementById('d-title').innerText = p.title;
     document.getElementById('d-category').innerText = p.category || '';
     document.getElementById('d-condition').innerText = p.condition || '';
@@ -1804,14 +1931,76 @@
 
     const isSold = p.status === 'sold';
     const isAuction = p.listing_type === 'auction';
+    const isSeller = currentUserId && String(p.seller_id) === String(currentUserId);
+    const isBuyer = currentUserId && String(p.buyer_id) === String(currentUserId);
+
     document.getElementById('d-price').innerText = `NT$ ${Number(isSold && p.final_price ? p.final_price : p.price).toLocaleString()}`;
     document.getElementById('d-sold-badge').style.display = isSold ? 'inline-block' : 'none';
     document.getElementById('d-bid-box').style.display = isSold ? 'none' : 'block';
     document.getElementById('d-fixed-btn-row').style.display = isAuction ? 'none' : 'flex';
     document.getElementById('d-auction-bid-row').style.display = isAuction ? 'block' : 'none';
-    document.getElementById('d-admin-panel').style.display = isCurrentUserAdmin ? 'block' : 'none';
 
-    const canDelete = currentUserId && String(p.seller_id) === String(currentUserId) && !isSold;
+    // 3. 競標倒數計時
+    const timerBox = document.getElementById('d-auction-timer-box');
+    if (isAuction && !isSold && p.auction_end_at) {
+      timerBox.style.display = 'flex';
+      const updateTimer = () => {
+        const diff = new Date(p.auction_end_at).getTime() - Date.now();
+        if (diff <= 0) { document.getElementById('d-auction-countdown').innerText = '已結標'; clearInterval(auctionTimerInterval); return; }
+        const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
+        document.getElementById('d-auction-countdown').innerText = `${d > 0 ? d + '天 ' : ''}${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      };
+      updateTimer();
+      auctionTimerInterval = setInterval(updateTimer, 1000);
+      const minNext = Number(p.price) + Number(p.bid_increment || 100);
+      document.getElementById('d-auction-hint').innerText = `最低加價級距 NT$ ${Number(p.bid_increment || 100)}，下次最低出價 NT$ ${minNext.toLocaleString()}`;
+    } else {
+      timerBox.style.display = 'none';
+    }
+
+    // 4. 撈取所有出價 / 私人議價紀錄
+    const { data: bids } = await supabaseClient.from('bids').select('*').eq('product_id', Number(id)).order('bid_amount', { ascending: false });
+    const visibleBids = (bids || []).filter(b => !b.is_private || isSeller || String(b.user_id) === String(currentUserId));
+    document.getElementById('d-bid-count').innerText = `目前有 ${bids?.length || 0} 筆出價 / 議價`;
+    const histEl = document.getElementById('d-bid-history');
+    if (visibleBids.length) {
+      histEl.style.display = 'block';
+      histEl.innerHTML = visibleBids.map(b => `
+        <div class="bid-history-item">
+          <span>${b.is_private ? '🔒 私人議價' : '競標出價'}：<strong>NT$ ${Number(b.bid_amount).toLocaleString()}</strong></span>
+          ${isSeller && !isSold ? `<button type="button" onclick="acceptOffer(${p.id}, '${escapeHtml(b.user_id)}', ${Number(b.bid_amount)})" style="background:#648185;color:#fff;border:none;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:bold;cursor:pointer;">接受成交</button>` : ''}
+        </div>
+      `).join('');
+    } else {
+      histEl.style.display = 'none';
+    }
+
+    // 5. 成交與評價區塊
+    const soldBox = document.getElementById('d-sold-deal-box');
+    if (isSold) {
+      soldBox.style.display = 'block';
+      const { data: buyerInfo } = await supabaseClient.from('users').select('display_name').eq('line_id', p.buyer_id).maybeSingle();
+      document.getElementById('d-buyer-name').innerText = buyerInfo?.display_name || 'b2 買家';
+      document.getElementById('d-deal-time').innerText = p.sold_at ? `成交時間：${new Date(p.sold_at).toLocaleString('zh-TW')}` : '';
+      document.getElementById('d-confirm-deal-btn').style.display = (isBuyer && p.deal_status !== 'completed') ? 'block' : 'none';
+      const showRate = (isBuyer || isSeller) && p.deal_status === 'completed';
+      document.getElementById('d-rate-inline-box').style.display = showRate ? 'block' : 'none';
+      document.getElementById('d-deal-status-text').innerText = p.deal_status === 'completed' ? '交易已完成' : '等待買家確認收貨';
+    } else {
+      soldBox.style.display = 'none';
+    }
+
+    // 6. 管理員控制台
+    document.getElementById('d-admin-panel').style.display = isCurrentUserAdmin ? 'block' : 'none';
+    if (isCurrentUserAdmin) {
+      const vBtn = document.getElementById('admin-verify-btn');
+      const pBtn = document.getElementById('admin-pin-btn');
+      if (vBtn) vBtn.innerText = isVerified ? '取消特約標章' : '設為特約賣家';
+      if (pBtn) pBtn.innerText = p.is_pinned ? '取消置頂' : '置頂商品';
+    }
+
+    // 7. 分享按鈕（左：分享到社團、右：分享給好友）
+    const canDelete = isSeller && !isSold;
     document.getElementById('d-action-row').innerHTML = `
       <button class="share-btn" style="background:#1877F2;" onclick="copyShareToGroupFormat(activeProductData)">分享到社團</button>
       <button class="share-btn" style="background:#06C755;" onclick="shareProductFlexCard(activeProductData)">分享給好友</button>
@@ -1839,69 +2028,132 @@
     }
     loadProducts(currentPage);
   }
-  async function toggleDetailFav() { if (activeProductId) { await toggleFav({ stopPropagation: () => {} }, activeProductId); document.getElementById('d-fav-btn').classList.toggle('active', myFavorites.has(String(activeProductId))); } }
+
+  async function toggleDetailFav() {
+    if (activeProductId) {
+      await toggleFav({ stopPropagation: () => {} }, activeProductId);
+      document.getElementById('d-fav-btn').classList.toggle('active', myFavorites.has(String(activeProductId)));
+    }
+  }
 
   async function deleteProduct(pid) {
-    if (!confirm('確定下架刪除這項商品嗎？')) return;
+    if (!await b2Confirm('確定下架刪除這項商品嗎？')) return;
     await supabaseClient.from('products').delete().eq('id', Number(pid)).eq('seller_id', currentUserId);
     closeModal('detail-modal');
     loadProducts(currentPage);
   }
 
+  /* 管理員動作：特約賣家 / 置頂 / 強制刪除 */
   async function handleAdminAction(action) {
     if (!isCurrentUserAdmin || !activeProductData) return;
-    if (action === 'toggle_pin') {
+    if (action === 'toggle_verify') {
+      const { data: u } = await supabaseClient.from('users').select('is_verified_seller').eq('line_id', activeProductData.seller_id).maybeSingle();
+      const nextVal = !Boolean(u?.is_verified_seller);
+      await supabaseClient.from('users').update({ is_verified_seller: nextVal }).eq('line_id', activeProductData.seller_id);
+      alert(nextVal ? '已設為特約賣家' : '已取消特約標章');
+      openDetailModal(activeProductData.id);
+    } else if (action === 'toggle_pin') {
       await supabaseClient.from('products').update({ is_pinned: !activeProductData.is_pinned }).eq('id', activeProductData.id);
-      alert('已更新置頂狀態'); openDetailModal(activeProductData.id); loadProducts(currentPage);
+      alert('已更新置頂狀態');
+      openDetailModal(activeProductData.id);
+      loadProducts(currentPage);
     } else if (action === 'force_delete') {
-      if (!confirm('管理員強制刪除？')) return;
+      if (!await b2Confirm('【管理員強制刪除】確定要徹底刪除此商品嗎？')) return;
       await supabaseClient.from('products').delete().eq('id', activeProductData.id);
-      closeModal('detail-modal'); loadProducts(currentPage);
+      closeModal('detail-modal');
+      loadProducts(currentPage);
     }
   }
-  /* A. 確認視窗（取消 / 確定） */
-  window.b2Confirm = function(msg) {
-    return new Promise(resolve => {
-      const m = document.getElementById('b2-confirm-modal');
-      const t = document.getElementById('b2-confirm-text');
-      const okBtn = document.getElementById('b2-confirm-ok-btn');
-      const cancelBtn = document.getElementById('b2-confirm-cancel-btn');
-      if (!m || !t) return resolve(window.confirm(msg));
-      t.innerText = String(msg ?? '');
-      m.style.display = 'flex';
-      okBtn.onclick = () => { m.style.display = 'none'; resolve(true); };
-      cancelBtn.onclick = () => { m.style.display = 'none'; resolve(false); };
-    });
-  };
 
-  /* B. 直接購買（確認價格 → 確定/取消 → 更新為已售出） */
+  /* 直接購買 / 競標出價 / 私人議價 / 接受成交 */
   async function handleBuyDirect() {
     if (!currentUserId) return alert('請先登入 LINE');
     if (!activeProductData) return;
-
+    if (String(activeProductData.seller_id) === String(currentUserId)) return alert('不能購買自己刊登的商品喔！');
     const priceVal = Number(activeProductData.price);
     const ok = await b2Confirm(`價格 NT$ ${priceVal.toLocaleString()}\n確定購買？`);
     if (!ok) return;
 
-    const { error } = await supabaseClient
-      .from('products')
-      .update({
-        status: 'sold',
-        buyer_id: String(currentUserId),
-        final_price: priceVal,
-        sold_at: new Date().toISOString(),
-        deal_status: 'pending_delivery'
-      })
-      .eq('id', Number(activeProductData.id))
-      .eq('status', 'active');
-
+    const { error } = await supabaseClient.from('products').update({
+      status: 'sold', buyer_id: String(currentUserId), final_price: priceVal,
+      sold_at: new Date().toISOString(), deal_status: 'pending_delivery'
+    }).eq('id', Number(activeProductData.id)).eq('status', 'active');
     if (error) return alert('購買失敗：' + error.message);
 
-    alert('購買成功！商品已標記為已售出。');
+    sendLineDealNotification({
+      type: 'deal_closed',
+      product_id: activeProductData.id,
+      title: activeProductData.title,
+      price: priceVal,
+      image_url: activeProductData.image_url,
+      seller_id: activeProductData.seller_id,
+      buyer_id: currentUserId
+    });
+    alert('購買成功！已通知賣家。');
     await openDetailModal(activeProductData.id);
     await loadProducts(currentPage);
   }
-  /* C. 買家確認收到商品 + 1~5 星評價 */
+
+  async function handleAuctionBidSubmit() {
+    if (!currentUserId) return alert('請先登入 LINE');
+    if (!activeProductData) return;
+    const inp = document.getElementById('d-auction-bid-input');
+    const amount = Number(inp.value);
+    const minBid = Number(activeProductData.price) + Number(activeProductData.bid_increment || 100);
+    if (!amount || amount < minBid) return alert(`出價不可低於 NT$ ${minBid.toLocaleString()}`);
+    if (!await b2Confirm(`確定出價 NT$ ${amount.toLocaleString()}？送出後無法收回。`)) return;
+
+    const { error } = await supabaseClient.from('bids').insert({
+      product_id: Number(activeProductData.id), user_id: String(currentUserId),
+      bid_amount: amount, is_private: false
+    });
+    if (error) return alert('出價失敗：' + error.message);
+    await supabaseClient.from('products').update({ price: amount }).eq('id', Number(activeProductData.id));
+    inp.value = '';
+    alert(`出價成功！目前最高價 NT$ ${amount.toLocaleString()}`);
+    await openDetailModal(activeProductData.id);
+    await loadProducts(currentPage);
+  }
+
+  function handlePrivateOffer() {
+    if (!currentUserId) return alert('請先登入 LINE');
+    if (activeProductData && String(activeProductData.seller_id) === String(currentUserId)) return alert('不能對自己的商品議價喔！');
+    document.getElementById('private-bid-amount').value = '';
+    openModal('private-bid-modal');
+  }
+
+  async function submitPrivateOffer(e) {
+    e.preventDefault();
+    const amount = Number(document.getElementById('private-bid-amount').value);
+    if (!amount || amount < 1) return alert('請輸入有效金額');
+    const { error } = await supabaseClient.from('bids').insert({
+      product_id: Number(activeProductId), user_id: String(currentUserId),
+      bid_amount: amount, is_private: true
+    });
+    if (error) return alert('議價失敗：' + error.message);
+    closeModal('private-bid-modal');
+    alert(`已送出私人議價 NT$ ${amount.toLocaleString()}`);
+    openDetailModal(activeProductId);
+  }
+
+  async function acceptOffer(productId, buyerId, price) {
+    if (!await b2Confirm(`確定以 NT$ ${Number(price).toLocaleString()} 接受此出價並成交？`)) return;
+    const { error } = await supabaseClient.from('products').update({
+      status: 'sold', buyer_id: String(buyerId), final_price: Number(price),
+      sold_at: new Date().toISOString(), deal_status: 'pending_delivery'
+    }).eq('id', Number(productId));
+    if (error) return alert('成交失敗：' + error.message);
+    sendLineDealNotification({
+      type: 'deal_closed', product_id: productId, title: activeProductData.title,
+      price: Number(price), image_url: activeProductData.image_url,
+      seller_id: currentUserId, buyer_id: buyerId
+    });
+    alert('已成交！商品已標記為已售出。');
+    openDetailModal(productId);
+    loadProducts(currentPage);
+  }
+
+  /* 買家確認收到商品 + 1~5 星評價 */
   async function handleConfirmDeal() {
     if (!activeProductData || !currentUserId) return;
     if (!await b2Confirm('確認已收到商品且規格無誤，並完成此筆交易？')) return;
@@ -1935,29 +2187,7 @@
     await openDetailModal(activeProductData.id);
   }
 
-  /* D. 管理員動作（新增特約賣家切換） */
-  async function handleAdminAction(action) {
-    if (!isCurrentUserAdmin || !activeProductData) return;
-    if (action === 'toggle_verify') {
-      const { data: u } = await supabaseClient.from('users').select('is_verified_seller').eq('line_id', activeProductData.seller_id).maybeSingle();
-      const nextVal = !Boolean(u?.is_verified_seller);
-      await supabaseClient.from('users').update({ is_verified_seller: nextVal }).eq('line_id', activeProductData.seller_id);
-      alert(nextVal ? '已設為特約賣家' : '已取消特約標章');
-      openDetailModal(activeProductData.id);
-    } else if (action === 'toggle_pin') {
-      await supabaseClient.from('products').update({ is_pinned: !activeProductData.is_pinned }).eq('id', activeProductData.id);
-      alert('已更新置頂狀態');
-      openDetailModal(activeProductData.id);
-      loadProducts(currentPage);
-    } else if (action === 'force_delete') {
-      if (!await b2Confirm('【管理員強制刪除】確定要徹底刪除此商品嗎？')) return;
-      await supabaseClient.from('products').delete().eq('id', activeProductData.id);
-      closeModal('detail-modal');
-      loadProducts(currentPage);
-    }
-  }
-  async function handleAuctionBidSubmit() { if (!currentUserId) return alert('請先登入 LINE'); alert('競標出價流程已就緒，可串接自動追價 RPC 函式。'); }
-
+  /* 公開問與答留言 */
   async function loadComments(pid) {
     const { data } = await supabaseClient.from('comments').select('*').eq('product_id', Number(pid)).order('created_at', { ascending: true });
     const list = document.getElementById('comments-list');
@@ -1970,6 +2200,7 @@
         </div>
       </div>`).join('');
   }
+
   async function postComment() {
     if (!currentUserId) return alert('請先登入 LINE');
     const inp = document.getElementById('c-input');
@@ -1978,10 +2209,12 @@
     inp.value = ''; loadComments(activeProductId);
   }
 
+  /* 社團分享預覽框 & 白底泡泡圖卡 */
   async function copyShareToGroupFormat(item) {
-    const text = `商  品：${item.title}\n分  類：${item.category}\n狀  態：${item.condition}\n地  區：${item.trading_areas || '寄送為主'}\n價  格：NT$ ${Number(item.price).toLocaleString()}\n\n${item.description || ''}\n\n${SITE_BASE_URL}/?p=${item.id}`;
+    const text = `商  品：${item.title}\n狀  態：${item.condition}\n分  類：${item.category}\n詳細介紹：${item.description || '無'}\n\n取貨方式：${item.delivery_methods || '詳見內文'}\n地  區：${item.trading_areas || '寄送為主'}\n價  格：NT$ ${Number(item.price).toLocaleString()}\n\n${SITE_BASE_URL}/?p=${item.id}`;
     await navigator.clipboard.writeText(text).catch(() => {});
-    alert('已複製社團貼文格式，可直接貼到 FB 社團！');
+    document.getElementById('group-share-preview').innerText = text;
+    openModal('group-share-modal');
   }
 
   async function shareProductFlexCard(product) {
@@ -1994,22 +2227,27 @@
       type: 'flex',
       altText: `【b2 親子市集】${product.title}（NT$ ${Number(product.price).toLocaleString()}）`,
       contents: {
-        type: 'bubble',
-        size: 'kilo',
+        type: 'bubble', size: 'kilo',
         hero: {
           type: 'image', url: heroImg, size: 'full', aspectRatio: '4:3', aspectMode: 'cover',
           action: { type: 'uri', label: '查看商品', uri: url }
         },
         body: {
-          type: 'box', layout: 'vertical', backgroundColor: '#f7e1d7', paddingAll: '14px', spacing: 'sm',
+          type: 'box', layout: 'vertical', backgroundColor: '#FFFFFF', paddingAll: '14px', spacing: 'sm',
           contents: [
-            { type: 'text', text: `${product.category || '親子用品'}｜${product.condition || ''}`, size: 'xxs', color: '#648185', weight: 'bold' },
-            { type: 'text', text: product.title || 'b2 親子好物', weight: 'bold', size: 'md', color: '#4a4542', wrap: true, maxLines: 2 },
-            { type: 'text', text: `NT$ ${Number(product.price).toLocaleString()}`, weight: 'bold', size: 'lg', color: '#648185' }
+            {
+              type: 'text', size: 'xxs', wrap: true,
+              contents: [
+                { type: 'span', text: `${product.category || '親子用品'}`, color: '#648185', weight: 'bold' },
+                { type: 'span', text: ` | ${product.condition || ''}`, color: '#555555' }
+              ]
+            },
+            { type: 'text', text: product.title || 'b2 親子好物', weight: 'bold', size: 'md', color: '#000000', wrap: true, maxLines: 2 },
+            { type: 'text', text: `NT$ ${Number(product.price).toLocaleString()}`, weight: 'bold', size: 'lg', color: '#d56c6c' }
           ]
         },
         footer: {
-          type: 'box', layout: 'vertical', backgroundColor: '#f7e1d7', paddingAll: '12px',
+          type: 'box', layout: 'vertical', backgroundColor: '#FFFFFF', paddingAll: '12px',
           contents: [
             { type: 'button', style: 'primary', color: '#648185', action: { type: 'uri', label: '查看商品詳情', uri: url } }
           ]
@@ -2021,17 +2259,15 @@
       if (typeof liff !== 'undefined' && liff.isApiAvailable('shareTargetPicker')) {
         if (!liff.isLoggedIn()) { liff.login({ redirectUri: url }); return; }
         const res = await liff.shareTargetPicker([flexMessage]);
-        if (res) alert('已成功分享商品泡泡圖卡給好友！');
+        if (res) alert('(已成功分享)');
         return;
       }
     } catch (err) {
       console.warn('shareTargetPicker 失敗:', err);
     }
-
     await navigator.clipboard.writeText(url).catch(() => {});
-    alert(`目前環境不支援直接開啟 LINE 分享，已複製商品連結：\n${url}`);
+    alert(`已複製商品連結：\n${url}`);
   }
-
   async function handleUserBadgeClick() {
     if (typeof liff !== 'undefined' && !liff.isLoggedIn()) { liff.login(); return; }
     openModal('profile-modal');
