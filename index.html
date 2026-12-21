@@ -753,8 +753,8 @@
     }
     .fav-btn.active .heart-icon,
     .detail-fav-btn.active .heart-icon {
-      fill: #FFFFFF !important;
-      stroke: #FFFFFF !important;
+      fill: #e897a3 !important;
+      stroke: #e897a3 !important;
     }
     /* 電腦版（螢幕寬度大於 480px）兩側背景圖 */
     @media (min-width: 481px) {
@@ -765,6 +765,21 @@
         background-attachment: fixed !important;
         background-repeat: no-repeat !important;
       }
+    }
+    /* 1. 去除「距離結標」紅框與「商品敘述」外框線 */
+    .auction-timer-box {
+      border: none !important;
+      background: #fdf9f7 !important;
+    }
+    .detail-desc {
+      border: none !important;
+      background: #fdf9f7 !important;
+    }
+
+    /* 2. 競標提示文字 & 目前出價筆數，改為跟商品敘述一樣的深色字 */
+    #d-auction-hint,
+    #d-bid-count {
+      color: var(--text-dark) !important;
     }
   </style>
 </head>
@@ -817,7 +832,7 @@
     <!-- 搜尋抽屜 -->
     <div id="garmin-drawer-search" class="garmin-drawer" style="padding: 14px 16px;">
       <form onsubmit="handleHeaderSearchSubmit(event)" style="display: flex; align-items: center; background: #FAF8EC; border: 1px solid #D8D1AC; border-radius: 8px; padding: 0 8px 0 12px;">
-        <input type="text" id="header-search-input" placeholder="搜尋品牌、推車、繪本、尺寸..." style="flex: 1; background: transparent; border: none; color: #503D2E; padding: 10px 0; outline: none;">
+        <input type="text" id="header-search-input" placeholder="搜尋品牌、推車、繪本、賣家ID..." style="flex: 1; background: transparent; border: none; color: #503D2E; padding: 10px 0; outline: none;">
         <button type="button" onclick="clearHeaderSearch()" style="background: transparent; border: none; color: #7A6758; font-size: 15px; cursor: pointer; padding: 6px;">✕</button>
         <button type="submit" style="background: transparent; border: none; color: #058789; cursor: pointer; padding: 6px; font-weight: bold;">搜尋</button>
       </form>
@@ -1241,8 +1256,10 @@
               <input type="number" id="d-auction-bid-input" inputmode="numeric" placeholder="輸入最高出價金額" style="flex: 1; padding: 10px; border: 1px solid var(--border-color); background: #FAF8EC; border-radius: 8px;">
               <button id="d-auction-bid-btn" class="btn-bid-public" style="flex: 0 0 96px;" onclick="handleAuctionBidSubmit()">我要出價</button>
             </div>
-            <div id="d-auction-hint" style="font-size: 11px; color: var(--sub-text); margin-top: 6px;"></div>
-          </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px;">
+              <div id="d-auction-hint" style="font-size: 11px; color: var(--text-dark);"></div>
+              <button type="button" onclick="openAuctionRules()" style="background: transparent; border: 1px solid #648185; color: #648185; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0;">規則說明</button>
+            </div>
 
           <div id="d-bid-count" class="bid-count-text">目前有 0 人出價</div>
           <div id="d-bid-history" class="bid-history-list" style="display: none;"></div>
@@ -1274,7 +1291,7 @@
           <div id="comments-list"></div>
           <div style="display: flex; gap: 8px; margin-top: 8px;">
             <input type="text" id="c-input" placeholder="輸入留言發問..." onkeydown="if(event.key==='Enter') postComment()" style="flex: 1; padding: 9px 12px; border: 1px solid var(--border-color); background: #FAF8EC; border-radius: 8px;">
-            <button type="button" onclick="postComment()" style="background: var(--teal); color: #648185; border: none; border-radius: 8px; padding: 0 16px; font-weight: bold; cursor: pointer;">送出</button>
+            <button type="button" onclick="postComment()" style="background: #648185; color: #FFFFFF; border: none; border-radius: 8px; padding: 0 16px; font-weight: bold; cursor: pointer;">送出</button>
           </div>
         </div>
       </div>
@@ -1913,7 +1930,7 @@
     const isVerified = Boolean(sellerInfo?.is_verified_seller);
 
     document.getElementById('d-seller-name').innerHTML =
-      `<button type="button" onclick="openSellerProfile('${escapeHtml(p.seller_id)}','${escapeHtml(sellerDisplayName)}','${avgRating}',${reviewCount},${isVerified})" style="background:none;border:none;padding:0;color:#648185;font-weight:800;text-decoration:underline;cursor:pointer;font-size:13px;">${escapeHtml(sellerDisplayName)}</button>${isVerified ? ' <span style="background:#648185;color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;">特約</span>' : ''}`;
+      `<button type="button" onclick="openSellerProfile('${escapeHtml(p.seller_id)}','${escapeHtml(sellerDisplayName)}','${avgRating}',${reviewCount},${isVerified})" style="background:none;border:none;padding:0;color:var(--text-dark);font-weight:800;text-decoration:underline;cursor:pointer;font-size:13px;">${escapeHtml(sellerDisplayName)}</button>${isVerified ? ' <span title="特約認證賣家" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#1877F2;color:#FFFFFF;font-size:10px;font-weight:900;vertical-align:middle;line-height:1;">✓</span>' : ''}`;
     document.getElementById('d-seller-rating').innerText = reviewCount ? `★ ${avgRating} (${reviewCount} 筆)` : '';
 
     // 2. 基本商品欄位
@@ -1953,7 +1970,13 @@
       updateTimer();
       auctionTimerInterval = setInterval(updateTimer, 1000);
       const minNext = Number(p.price) + Number(p.bid_increment || 100);
-      document.getElementById('d-auction-hint').innerText = `最低加價級距 NT$ ${Number(p.bid_increment || 100)}，下次最低出價 NT$ ${minNext.toLocaleString()}`;
+      const bidInput = document.getElementById('d-auction-bid-input');
+      if (bidInput) {
+        bidInput.placeholder = p.buy_now_price
+          ? `出價金額，出價達 ${Number(p.buy_now_price).toLocaleString()} 時可直接購買`
+          : '輸入出價金額';
+      }
+      document.getElementById('d-auction-hint').innerText = `本商品最低加價級距 NT$ ${Number(p.bid_increment || 100)}，下標前務必先閱讀`;
     } else {
       timerBox.style.display = 'none';
     }
@@ -2002,12 +2025,21 @@
     // 7. 分享按鈕（左：分享到社團、右：分享給好友）
     const canDelete = isSeller && !isSold;
     document.getElementById('d-action-row').innerHTML = `
-      <button class="share-btn" style="background:#1877F2;" onclick="copyShareToGroupFormat(activeProductData)">分享到社團</button>
-      <button class="share-btn" style="background:#06C755;" onclick="shareProductFlexCard(activeProductData)">分享給好友</button>
+      <button class="share-btn" style="background:#3b5998;" onclick="copyShareToGroupFormat(activeProductData)">分享到社團</button>
+      <button class="share-btn" style="background:#44ad58;" onclick="shareProductFlexCard(activeProductData)">分享給好友</button>
       ${canDelete ? `<button class="delete-btn" onclick="deleteProduct(${p.id})">刪除下架</button>` : ''}
     `;
 
     loadComments(id);
+  }
+  function openAuctionRules() {
+    alert(
+    "競標拍賣規則說明\n\n" +
+    "1. 設定價格內，若價格被超越時，系統將為您自動追價。\n" +
+    "2. 若設定自動價格相同，系統將以先設置該價格者為優先。\n" +
+    "3. 結標前五分鐘內若價格更新，則商品將自動延長五分鐘。\n\n" +
+    "注意！下標後不可撤回價格！"
+    );
   }
 
   function slideGallery(dir) {
@@ -2211,7 +2243,7 @@
 
   /* 社團分享預覽框 & 白底泡泡圖卡 */
   async function copyShareToGroupFormat(item) {
-    const text = `商  品：${item.title}\n狀  態：${item.condition}\n分  類：${item.category}\n詳細介紹：${item.description || '無'}\n\n取貨方式：${item.delivery_methods || '詳見內文'}\n地  區：${item.trading_areas || '寄送為主'}\n價  格：NT$ ${Number(item.price).toLocaleString()}\n\n${SITE_BASE_URL}/?p=${item.id}`;
+    const text = `商  品：${item.title}\n狀  態：${item.condition}\n分  類：${item.category}\n詳細介紹：${item.description || '無'}\n\n取貨方式：${item.delivery_methods || '詳見內文'}\n地  區：${item.trading_areas || '寄送為主'}\n價  格：NT$ ${Number(item.price).toLocaleString()}\n\nb2 親子市集：\n${SITE_BASE_URL}/?p=${item.id}`;
     await navigator.clipboard.writeText(text).catch(() => {});
     document.getElementById('group-share-preview').innerText = text;
     openModal('group-share-modal');
