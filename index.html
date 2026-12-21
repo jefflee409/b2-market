@@ -2017,14 +2017,23 @@
     document.getElementById('d-fav-btn').classList.toggle('active', myFavorites.has(String(p.id)));
 
     const imgs = p.image_urls?.length ? p.image_urls : [p.image_url || './product-image.png'];
-    document.getElementById('d-gallery').innerHTML = imgs.map(u => `<img src="${sanitizeUrl(u)}" onclick="openLightbox('${sanitizeUrl(u)}')">`).join('');
-    document.getElementById('d-gallery').classList.toggle('is-sold', isSold);
+    const galleryEl = document.getElementById('d-gallery');
+    if (galleryEl) {
+      galleryEl.innerHTML = imgs.map(u => `<img src="${sanitizeUrl(u)}" onclick="openLightbox('${sanitizeUrl(u)}')">`).join('');
+    }
 
     const isAuctionEnded = p.listing_type === 'auction' && p.auction_end_at && (new Date(p.auction_end_at).getTime() <= Date.now());
-    const isSold = p.status === 'sold' || isAuctionEnded;const isAuction = p.listing_type === 'auction';
+    const isSold = p.status === 'sold' || isAuctionEnded;
+    const isAuction = p.listing_type === 'auction';
     const isSeller = currentUserId && String(p.seller_id) === String(currentUserId);
     const isBuyer = currentUserId && String(p.buyer_id) === String(currentUserId);
 
+    // 預覽圖紅框（已售出或已結標）
+    if (galleryEl) {
+      galleryEl.classList.toggle('is-sold', isSold);
+    }
+
+    // 更新價格與狀態（只要這行有跑到，NT$ 0 就會變回 NT$ 222）
     document.getElementById('d-price').innerText = `NT$ ${Number(isSold && p.final_price ? p.final_price : p.price).toLocaleString()}`;
     document.getElementById('d-sold-badge').style.display = isSold ? 'inline-block' : 'none';
     document.getElementById('d-bid-box').style.display = isSold ? 'none' : 'block';
