@@ -594,6 +594,14 @@
       margin-bottom: 14px;
       font-size: 13px;
     }
+    .sold-deal-box {
+      border-left: 5px solid #d56c6c !important;
+      background: #fff4f4 !important;
+    }
+    #d-sold-badge {
+      font-size: 12px !important;
+      padding: 3px 8px !important;
+    }
 
     .detail-meta { font-size: 12px; color: var(--sub-text); margin-bottom: 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .detail-desc {
@@ -791,6 +799,23 @@
     /* 基本資料彈窗背景改與商品頁面相同 (#efe6e1) */
     #profile-modal .modal-content {
       background: #efe6e1 !important;
+    }
+    /* 1. 強制讓商品詳情彈窗獨立捲動，不被外層手勢干擾 */
+    #detail-modal {
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    #detail-modal .modal-content {
+      height: 88dvh !important;
+      max-height: 88dvh !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+      overscroll-behavior: contain !important;
+      touch-action: pan-y !important;
+    }
+    /* 2. 首頁與詳情頁已售出商品卡片/圖片紅框 */
+    .product-card.is-sold {
+      border: 2px solid #d56c6c !important;
     }
   </style>
 </head>
@@ -1069,10 +1094,10 @@
         </div>
         <form onsubmit="handleSaveProfile(event)">
           <div class="form-group"><label>真實姓名 / 收件人（必填）</label><input type="text" id="prof-name" required></div>
-          <div class="form-group"><label>聯絡電話（必填，09開頭共10碼）</label><input type="tel" id="prof-phone" placeholder="09xxxxxxxx" pattern="09[0-9]{8}" maxlength="10" inputmode="numeric" required></div>
+          <div class="form-group"><label>聯絡電話（必填，09開頭共10碼）</label><input type="tel" id="prof-phone" pattern="09[0-9]{8}" maxlength="10" inputmode="numeric" required></div>
           <div class="form-group"><label>LINE ID（注意大小寫，必填）</label><input type="text" id="prof-line-id" required></div>
           <div class="form-group"><label>郵遞區號（3碼）</label><input type="text" id="prof-postal-code" placeholder="例如：104" maxlength="3" inputmode="numeric" oninput="autoFillZipDistrict(this.value)"></div>
-          <div class="form-group"><label>縣市區域（輸入郵遞區號自動帶入）</label><input type="text" id="prof-city-district" placeholder="例如：台北市中山區"></div>
+          <div class="form-group"><label>縣市區域</label><input type="text" id="prof-city-district" placeholder="例如：台北市中山區"></div>
           <div class="form-group"><label>剩餘詳細地址（路段門牌樓層）</label><input type="text" id="prof-address" placeholder="例如：南京東路一段1號3樓"></div>
           <button type="submit" id="prof-submit-btn" class="submit-btn">儲存基本資料</button>
         </form>
@@ -1766,7 +1791,7 @@
       const areaShort = item.trading_areas ? item.trading_areas.split(',')[0].trim() : '';
 
       return `
-        <div class="product-card" onclick="openDetailModal(${Number(item.id)})">
+        <div class="product-card ${isSold ? 'is-sold' : ''}" onclick="openDetailModal(${Number(item.id)})">
           <button class="fav-btn ${isFav ? 'active' : ''}" onclick="toggleFav(event, ${Number(item.id)})">
             <svg class="heart-icon" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
           </button>
@@ -2057,8 +2082,14 @@
       document.getElementById('d-buyer-name').innerText = buyerInfo?.display_name || 'b2 買家';
       document.getElementById('d-deal-time').innerText = p.sold_at ? `成交時間：${new Date(p.sold_at).toLocaleString('zh-TW')}` : '';
       document.getElementById('d-confirm-deal-btn').style.display = (isBuyer && p.deal_status !== 'completed') ? 'block' : 'none';
-      const showRate = (isBuyer || isSeller) && p.deal_status === 'completed';
+      const showRate = (isBuyer || isSeller);
       document.getElementById('d-rate-inline-box').style.display = showRate ? 'block' : 'none';
+      const rateTitleEl = document.getElementById('d-rate-inline-title');
+      if (rateTitleEl) {
+        rateTitleEl.innerText = isSeller
+          ? '評價買家 (無法更改，請務必交易完成再評等)'
+          : '評價賣家 (無法更改，請務必交易完成再評等)';
+      }
       document.getElementById('d-deal-status-text').innerText = p.deal_status === 'completed' ? '交易已完成' : '等待買家確認收貨';
     } else {
       soldBox.style.display = 'none';
@@ -2414,33 +2445,35 @@
   async function main() {
     initTradingAreasCheckboxes();
     handlePostCategoryChange();
+
+    if (!MY_LIFF_ID.startsWith('填入')) {
+      try {
+        await liff.init({ liffId: MY_LIFF_ID });
+        if (liff.isLoggedIn()) {
+          const prof = await liff.getProfile();
+          currentUserId = prof.userId;
+          currentUserName = prof.displayName;
+          document.getElementById('member-drawer-name').innerText = currentUserName;
+          if (prof.pictureUrl) {
+            const img = document.getElementById('header-user-avatar');
+            img.src = prof.pictureUrl; img.style.display = 'block';
+            document.getElementById('header-user-svg').style.display = 'none';
+          }
+          await supabaseClient.from('users').upsert({ line_id: currentUserId, display_name: currentUserName, picture_url: prof.pictureUrl });
+          const { data: me } = await supabaseClient.from('users').select('is_admin').eq('line_id', currentUserId).maybeSingle();
+          if (me?.is_admin) { isCurrentUserAdmin = true; document.getElementById('admin-menu-bar').style.display = 'block'; }
+          const { data: favs } = await supabaseClient.from('favorites').select('product_id').eq('user_id', currentUserId);
+          if (favs) myFavorites = new Set(favs.map(f => String(f.product_id)));
+        } else {
+          document.getElementById('member-drawer-login-btn').style.display = 'inline-block';
+        }
+      } catch (e) { console.warn(e); }
+    }
+
+    // 只在最後統一載入 1 次商品清單，就不會閃兩次了
     await loadProducts(1).catch(() => {});
     document.getElementById('loading-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
-
-    if (MY_LIFF_ID.startsWith('填入')) return;
-    try {
-      await liff.init({ liffId: MY_LIFF_ID });
-      if (liff.isLoggedIn()) {
-        const prof = await liff.getProfile();
-        currentUserId = prof.userId;
-        currentUserName = prof.displayName;
-        document.getElementById('member-drawer-name').innerText = currentUserName;
-        if (prof.pictureUrl) {
-          const img = document.getElementById('header-user-avatar');
-          img.src = prof.pictureUrl; img.style.display = 'block';
-          document.getElementById('header-user-svg').style.display = 'none';
-        }
-        await supabaseClient.from('users').upsert({ line_id: currentUserId, display_name: currentUserName, picture_url: prof.pictureUrl });
-        const { data: me } = await supabaseClient.from('users').select('is_admin').eq('line_id', currentUserId).maybeSingle();
-        if (me?.is_admin) { isCurrentUserAdmin = true; document.getElementById('admin-menu-bar').style.display = 'block'; }
-        const { data: favs } = await supabaseClient.from('favorites').select('product_id').eq('user_id', currentUserId);
-        if (favs) myFavorites = new Set(favs.map(f => String(f.product_id)));
-        loadProducts(1);
-      } else {
-        document.getElementById('member-drawer-login-btn').style.display = 'inline-block';
-      }
-    } catch (e) { console.warn(e); }
   }
   function togglePromoQrCode() {
     const box = document.getElementById('promo-qr-box');
