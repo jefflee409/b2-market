@@ -781,6 +781,17 @@
     #d-bid-count {
       color: var(--text-dark) !important;
     }
+    /* 修正商品詳情彈窗可正常上下滑動 */
+    #detail-modal .modal-content {
+      max-height: 90dvh !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+    }
+
+    /* 基本資料彈窗背景改與商品頁面相同 (#efe6e1) */
+    #profile-modal .modal-content {
+      background: #efe6e1 !important;
+    }
   </style>
 </head>
 <body>
@@ -1058,10 +1069,11 @@
         </div>
         <form onsubmit="handleSaveProfile(event)">
           <div class="form-group"><label>真實姓名 / 收件人（必填）</label><input type="text" id="prof-name" required></div>
-          <div class="form-group"><label>聯絡電話（必填）</label><input type="tel" id="prof-phone" placeholder="09xxxxxxxx" required></div>
+          <div class="form-group"><label>聯絡電話（必填，09開頭共10碼）</label><input type="tel" id="prof-phone" placeholder="09xxxxxxxx" pattern="09[0-9]{8}" maxlength="10" inputmode="numeric" required></div>
           <div class="form-group"><label>LINE ID（注意大小寫，必填）</label><input type="text" id="prof-line-id" required></div>
-          <div class="form-group"><label>郵遞區號</label><input type="text" id="prof-postal-code" inputmode="numeric"></div>
-          <div class="form-group"><label>收件地址（或填縣市區域）</label><input type="text" id="prof-address"></div>
+          <div class="form-group"><label>郵遞區號（3碼）</label><input type="text" id="prof-postal-code" placeholder="例如：104" maxlength="3" inputmode="numeric" oninput="autoFillZipDistrict(this.value)"></div>
+          <div class="form-group"><label>縣市區域（輸入郵遞區號自動帶入）</label><input type="text" id="prof-city-district" placeholder="例如：台北市中山區"></div>
+          <div class="form-group"><label>剩餘詳細地址（路段門牌樓層）</label><input type="text" id="prof-address" placeholder="例如：南京東路一段1號3樓"></div>
           <button type="submit" id="prof-submit-btn" class="submit-btn">儲存基本資料</button>
         </form>
       </div>
@@ -1221,6 +1233,9 @@
           <div id="d-deal-time" style="font-size: 12px; color: var(--sub-text); margin-top: 4px;"></div>
           <div id="d-deal-status-text" style="font-size: 12px; color: #648185; margin-top: 6px; font-weight: bold;"></div>
 
+          <button type="button" id="d-resend-info-btn" onclick="handleResendDealInfo()" style="display: none; margin-top: 10px; width: 100%; padding: 10px; background: #648185; color: #FFFFFF; border: none; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer;">
+            重新傳送買 / 賣家資訊
+          </button>
           <button id="d-confirm-deal-btn" onclick="handleConfirmDeal()" style="display: none; margin-top: 10px; width: 100%; padding: 10px; background: #648185; color: #FFFFFF; border: none; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer;">
             確認收到商品（完成交易）
           </button>
@@ -1256,9 +1271,9 @@
               <input type="number" id="d-auction-bid-input" inputmode="numeric" placeholder="輸入最高出價金額" style="flex: 1; padding: 10px; border: 1px solid var(--border-color); background: #FAF8EC; border-radius: 8px;">
               <button id="d-auction-bid-btn" class="btn-bid-public" style="flex: 0 0 96px;" onclick="handleAuctionBidSubmit()">我要出價</button>
             </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px;">
-              <div id="d-auction-hint" style="font-size: 11px; color: var(--text-dark);"></div>
-              <button type="button" onclick="openAuctionRules()" style="background: transparent; border: 1px solid #648185; color: #648185; border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0;">規則說明</button>
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
+              <span id="d-auction-hint" style="font-size: 11px; color: var(--text-dark);"></span>
+              <button type="button" onclick="openAuctionRules()" style="background: transparent; border: 1px solid #648185; color: #648185; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;">規則說明</button>
             </div>
 
           <div id="d-bid-count" class="bid-count-text">目前有 0 人出價</div>
@@ -1390,6 +1405,26 @@
         <div style="padding:0 16px 16px; display:flex; gap:10px;">
           <button type="button" id="b2-confirm-cancel-btn" style="flex:1; padding:11px; background:#E5E5E5; color:#555555; border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">取消</button>
           <button type="button" id="b2-confirm-ok-btn" style="flex:1; padding:11px; background:#648185; color:#FFFFFF; border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">確定</button>
+        </div>
+      </div>
+    </div>
+    <!-- 競標拍賣規則說明 Modal -->
+    <div id="auction-rules-modal" style="display:none; position:fixed; inset:0; background:rgba(80,61,46,0.6); z-index:100025; align-items:center; justify-content:center; padding:24px;">
+      <div style="width:100%; max-width:340px; background:#FFFFFF; border-radius:14px; overflow:hidden;">
+        <div style="background:#648185; padding:11px; color:#FFFFFF; font-size:14px; font-weight:bold; text-align:center;">b2 親子市集</div>
+        <div style="padding:20px 18px; color:#4a4542; font-size:14px; line-height:1.65;">
+          <div style="font-size:16px; font-weight:800; text-align:center; margin-bottom:14px; color:#4a4542;">競標拍賣規則說明</div>
+          <div style="text-align:left; font-weight:600;">
+            1. 若價格被超越時，系統將在您設定的價格內自動追價。<br>
+            2. 若設定自動價格相同，系統將以先設置該價格者為優先。<br>
+            3. 結標前五分鐘內若價格更新，則商品將自動延長五分鐘。
+          </div>
+          <div style="text-align:center; color:#d56c6c; font-weight:800; margin-top:14px;">
+            注意！下標後不可撤回價格！
+          </div>
+        </div>
+        <div style="padding:0 16px 16px;">
+          <button type="button" onclick="closeModal('auction-rules-modal')" style="width:100%; padding:11px; background:#648185; color:#FFFFFF; border:none; border-radius:8px; font-size:15px; font-weight:bold; cursor:pointer;">確定</button>
         </div>
       </div>
     </div>
@@ -1783,6 +1818,18 @@
       if (typeof liff !== 'undefined' && liff.isLoggedIn() === false) liff.login();
       return;
     }
+    const { data: prof } = await supabaseClient
+      .from('user_private_profiles')
+      .select('real_name, phone, contact_line_id')
+      .eq('line_id', currentUserId)
+      .maybeSingle();
+
+    if (!prof || !prof.real_name || !prof.phone || !prof.contact_line_id) {
+      alert("刊登商品前，請先填寫基本資料！");
+      openModal('profile-modal');
+      return;
+    }
+
     handlePostCategoryChange();
     initTradingAreasCheckboxes();
     toggleTradingAreasBox();
@@ -1946,8 +1993,8 @@
     const imgs = p.image_urls?.length ? p.image_urls : [p.image_url || './product-image.png'];
     document.getElementById('d-gallery').innerHTML = imgs.map(u => `<img src="${sanitizeUrl(u)}" onclick="openLightbox('${sanitizeUrl(u)}')">`).join('');
 
-    const isSold = p.status === 'sold';
-    const isAuction = p.listing_type === 'auction';
+    const isAuctionEnded = p.listing_type === 'auction' && p.auction_end_at && (new Date(p.auction_end_at).getTime() <= Date.now());
+    const isSold = p.status === 'sold' || isAuctionEnded;const isAuction = p.listing_type === 'auction';
     const isSeller = currentUserId && String(p.seller_id) === String(currentUserId);
     const isBuyer = currentUserId && String(p.buyer_id) === String(currentUserId);
 
@@ -2002,6 +2049,10 @@
     const soldBox = document.getElementById('d-sold-deal-box');
     if (isSold) {
       soldBox.style.display = 'block';
+      const resendBtn = document.getElementById('d-resend-info-btn');
+      if (resendBtn) {
+        resendBtn.style.display = (isBuyer || isSeller) ? 'block' : 'none';
+      }
       const { data: buyerInfo } = await supabaseClient.from('users').select('display_name').eq('line_id', p.buyer_id).maybeSingle();
       document.getElementById('d-buyer-name').innerText = buyerInfo?.display_name || 'b2 買家';
       document.getElementById('d-deal-time').innerText = p.sold_at ? `成交時間：${new Date(p.sold_at).toLocaleString('zh-TW')}` : '';
@@ -2033,13 +2084,7 @@
     loadComments(id);
   }
   function openAuctionRules() {
-    alert(
-    "競標拍賣規則說明\n\n" +
-    "1. 設定價格內，若價格被超越時，系統將為您自動追價。\n" +
-    "2. 若設定自動價格相同，系統將以先設置該價格者為優先。\n" +
-    "3. 結標前五分鐘內若價格更新，則商品將自動延長五分鐘。\n\n" +
-    "注意！下標後不可撤回價格！"
-    );
+    openModal('auction-rules-modal');
   }
 
   function slideGallery(dir) {
@@ -2243,9 +2288,10 @@
 
   /* 社團分享預覽框 & 白底泡泡圖卡 */
   async function copyShareToGroupFormat(item) {
-    const text = `商  品：${item.title}\n狀  態：${item.condition}\n分  類：${item.category}\n詳細介紹：${item.description || '無'}\n\n取貨方式：${item.delivery_methods || '詳見內文'}\n地  區：${item.trading_areas || '寄送為主'}\n價  格：NT$ ${Number(item.price).toLocaleString()}\n\nb2 親子市集：\n${SITE_BASE_URL}/?p=${item.id}`;
-    await navigator.clipboard.writeText(text).catch(() => {});
-    document.getElementById('group-share-preview').innerText = text;
+    const previewText = `商  品：${item.title}\n狀  態：${item.condition}\n分  類：${item.category}\n詳細介紹：${item.description || '無'}\n\n取貨方式：${item.delivery_methods || '詳見內文'}\n地  區：${item.trading_areas || '寄送為主'}\n價  格：NT$ ${Number(item.price).toLocaleString()}`;
+    const fullCopyText = `${previewText}\n\nb2 親子市集：\n${SITE_BASE_URL}/?p=${item.id}`;
+    await navigator.clipboard.writeText(fullCopyText).catch(() => {});
+    document.getElementById('group-share-preview').innerText = previewText;
     openModal('group-share-modal');
   }
 
@@ -2288,34 +2334,80 @@
     };
 
     try {
-      if (typeof liff !== 'undefined' && liff.isApiAvailable('shareTargetPicker')) {
-        if (!liff.isLoggedIn()) { liff.login({ redirectUri: url }); return; }
-        const res = await liff.shareTargetPicker([flexMessage]);
-        if (res) alert('(已成功分享)');
-        return;
+      if (typeof liff !== 'undefined') {
+        if (!liff.isLoggedIn()) {
+          liff.login({ redirectUri: window.location.href });
+          return;
+        }
+        if (liff.isApiAvailable('shareTargetPicker')) {
+          const res = await liff.shareTargetPicker([flexMessage]);
+          if (res) alert('(已成功分享)');
+          return;
+        }
       }
     } catch (err) {
       console.warn('shareTargetPicker 失敗:', err);
     }
-    await navigator.clipboard.writeText(url).catch(() => {});
-    alert(`已複製商品連結：\n${url}`);
+
+    const lineWebShareUrl = `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(url)}`;
+    window.open(lineWebShareUrl, '_blank', 'width=520,height=620');
   }
   async function handleUserBadgeClick() {
     if (typeof liff !== 'undefined' && !liff.isLoggedIn()) { liff.login(); return; }
     openModal('profile-modal');
   }
+  const TW_ZIP_MAP = {
+    "100":"台北市中正區","103":"台北市大同區","104":"台北市中山區","105":"台北市松山區","106":"台北市大安區","108":"台北市萬華區","110":"台北市信義區","111":"台北市士林區","112":"台北市北投區","114":"台北市內湖區","115":"台北市南港區","116":"台北市文山區",
+    "200":"基隆市仁愛區","201":"基隆市信義區","202":"基隆市中正區","204":"基隆市安樂區","220":"新北市板橋區","221":"新北市汐止區","231":"新北市新店區","234":"新北市永和區","235":"新北市中和區","236":"新北市土城區","238":"新北市樹林區","241":"新北市三重區","242":"新北市新莊區","244":"新北市林口區","247":"新北市蘆洲區","251":"新北市淡水區",
+    "300":"新竹市","302":"新竹縣竹北市","320":"桃園市中壢區","324":"桃園市平鎮區","330":"桃園市桃園區","333":"桃園市龜山區","338":"桃園市蘆竹區",
+    "400":"台中市中區","401":"台中市東區","402":"台中市南區","403":"台中市西區","404":"台中市北區","406":"台中市北屯區","407":"台中市西屯區","408":"台中市南屯區","412":"台中市大里區","420":"台中市豐原區",
+    "500":"彰化市","600":"嘉義市","700":"台南市中西區","701":"台南市東區","702":"台南市南區","704":"台南市北區","708":"台南市安平區","709":"台南市安南區","710":"台南市永康區",
+    "800":"高雄市新興區","801":"高雄市前金區","802":"高雄市苓雅區","803":"高雄市鹽埕區","804":"高雄市鼓山區","806":"高雄市前鎮區","807":"高雄市三民區","811":"高雄市楠梓區","812":"高雄市小港區","813":"高雄市左營區","820":"高雄市岡山區","825":"高雄市橋頭區","830":"高雄市鳳山區",
+    "900":"屏東市","950":"台東市","970":"花蓮市","260":"宜蘭市"
+  };
+
+  function autoFillZipDistrict(zip) {
+    const clean = String(zip || '').trim().slice(0, 3);
+    const target = document.getElementById('prof-city-district');
+    if (target && TW_ZIP_MAP[clean]) {
+      target.value = TW_ZIP_MAP[clean];
+    }
+  }
   async function handleSaveProfile(e) {
     e.preventDefault();
+    const phone = document.getElementById('prof-phone').value.trim();
+    if (!/^09\d{8}$/.test(phone)) {
+      alert('請輸入正確的手機號碼格式（09開頭，共10碼數字）');
+      return;
+    }
+    const cityDistrict = document.getElementById('prof-city-district')?.value.trim() || '';
+    const detailAddr = document.getElementById('prof-address').value.trim();
+    const fullAddr = `${cityDistrict}${detailAddr}`;
+
     await supabaseClient.from('user_private_profiles').upsert({
       line_id: currentUserId,
       real_name: document.getElementById('prof-name').value.trim(),
-      phone: document.getElementById('prof-phone').value.trim(),
+      phone: phone,
       contact_line_id: document.getElementById('prof-line-id').value.trim(),
       postal_code: document.getElementById('prof-postal-code').value.trim(),
-      address: document.getElementById('prof-address').value.trim()
+      address: fullAddr
     });
     closeModal('profile-modal');
     alert('基本資料已儲存！');
+  }
+  async function handleResendDealInfo() {
+    if (!activeProductData || !currentUserId) return;
+    if (!await b2Confirm('確定重新傳送買 / 賣家聯絡資訊到雙方 LINE？')) return;
+    await sendLineDealNotification({
+      type: 'deal_closed',
+      product_id: activeProductData.id,
+      title: activeProductData.title,
+      price: Number(activeProductData.final_price || activeProductData.price),
+      image_url: activeProductData.image_url,
+      seller_id: activeProductData.seller_id,
+      buyer_id: activeProductData.buyer_id
+    });
+    alert('已重新傳送買 / 賣家資訊！');
   }
 
   /* ================= 9. 初始化 ================= */
