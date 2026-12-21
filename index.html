@@ -813,9 +813,10 @@
       overscroll-behavior: contain !important;
       touch-action: pan-y !important;
     }
-    /* 2. 首頁與詳情頁已售出商品卡片/圖片紅框 */
-    .product-card.is-sold {
-      border: 2px solid #d56c6c !important;
+    /* 商品詳情頁預覽圖：已售出時加上紅框（#d56c6c） */
+    .gallery.is-sold img {
+      border: 3px solid #d56c6c !important;
+      box-sizing: border-box;
     }
   </style>
 </head>
@@ -1294,7 +1295,7 @@
           <div id="d-auction-bid-row" style="display: none; margin-bottom: 8px;">
             <div style="display: flex; gap: 8px;">
               <input type="number" id="d-auction-bid-input" inputmode="numeric" placeholder="輸入最高出價金額" style="flex: 1; padding: 10px; border: 1px solid var(--border-color); background: #FAF8EC; border-radius: 8px;">
-              <button id="d-auction-bid-btn" class="btn-bid-public" style="flex: 0 0 96px;" onclick="handleAuctionBidSubmit()">我要出價</button>
+              <button id="d-auction-bid-btn" class="btn-bid-public" style="flex: 0 0 68px;" onclick="handleAuctionBidSubmit()">出價</button>
             </div>
             <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
               <span id="d-auction-hint" style="font-size: 11px; color: var(--text-dark);"></span>
@@ -1791,7 +1792,7 @@
       const areaShort = item.trading_areas ? item.trading_areas.split(',')[0].trim() : '';
 
       return `
-        <div class="product-card ${isSold ? 'is-sold' : ''}" onclick="openDetailModal(${Number(item.id)})">
+        <div class="product-card" onclick="openDetailModal(${Number(item.id)})">
           <button class="fav-btn ${isFav ? 'active' : ''}" onclick="toggleFav(event, ${Number(item.id)})">
             <svg class="heart-icon" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
           </button>
@@ -2017,6 +2018,7 @@
 
     const imgs = p.image_urls?.length ? p.image_urls : [p.image_url || './product-image.png'];
     document.getElementById('d-gallery').innerHTML = imgs.map(u => `<img src="${sanitizeUrl(u)}" onclick="openLightbox('${sanitizeUrl(u)}')">`).join('');
+    document.getElementById('d-gallery').classList.toggle('is-sold', isSold);
 
     const isAuctionEnded = p.listing_type === 'auction' && p.auction_end_at && (new Date(p.auction_end_at).getTime() <= Date.now());
     const isSold = p.status === 'sold' || isAuctionEnded;const isAuction = p.listing_type === 'auction';
