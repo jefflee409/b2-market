@@ -1764,7 +1764,7 @@
 
     let query = supabaseClient
       .from('products')
-      .select('id, title, price, final_price, status, listing_type, category, condition, trading_areas, image_url, image_urls, auction_end_at, is_pinned', { count: 'exact' })
+      .select('id, title, price, final_price, status, listing_type, category, condition, trading_areas, image_url, image_urls, auction_end_at, is_pinned, buyer_id, seller_id, highest_bidder_id', { count: 'exact' })
       .order('is_pinned', { ascending: false })
       .order('created_at', { ascending: false })
       .range(from, to);
@@ -1820,7 +1820,7 @@
     });
 
     // 1. 將未完成資料填寫的交易排在最上方
-    const sortedData = [...products].sort((a, b) => {
+    const sortedData = [...visibleProducts].sort((a, b) => {
       const aPending = pendingDealProductIds.has(String(a.id)) ? 1 : 0;
       const bPending = pendingDealProductIds.has(String(b.id)) ? 1 : 0;
       return bPending - aPending;
@@ -1834,8 +1834,12 @@
       const isAuctionEndedNoBid = item.listing_type === 'auction' && !isSold && item.auction_end_at && new Date(item.auction_end_at).getTime() <= Date.now();
       const displayPrice = isSold && item.final_price ? Number(item.final_price) : Number(item.price);
       const areaShort = item.trading_areas ? item.trading_areas.split(',')[0].trim() : '';
-      const pendingBadge = pendingDealProductIds.has(String(item.id))
-        ? `<span class="badge-pending-deal">待完成</span>`
+      const isBuyerOrSeller = currentUserId && (String(item.buyer_id) === String(currentUserId) || String(item.seller_id) === String(currentUserId));
+      const isPending = pendingDealProductIds.has(String(item.id));
+      const dealStatusBadge = (isSold && isBuyerOrSeller)
+        ? (isPending
+            ? `<span class="badge-pending-deal" style="background:#8e9496;color:#fff;">待完成</span>`
+            : `<span class="badge-pending-deal" style="background:#d56c6c;color:#fff;">已完成</span>`)
         : '';
 
       return `
@@ -1854,7 +1858,7 @@
             <div class="product-price-row">
               <div class="product-price">NT$ ${displayPrice.toLocaleString()}</div>
               ${isSold ? '<span class="sold-badge">已售出</span>' : (isAuctionEndedNoBid ? '<span class="sold-badge" style="background:#8e9496;">已結標</span>' : '')}
-              ${pendingBadge}
+              ${dealStatusBadge}
             </div>
           </div>
         </div>`;
@@ -1973,7 +1977,7 @@
       if (newProd?.id) {
         await autoFollowProduct(newProd.id);
       }
-
+      
       document.getElementById('product-form').reset();
       closeModal('post-modal');
       alert("刊登成功！");
@@ -1987,20 +1991,33 @@
 
   /* ================= 8. 確認視窗、商品詳情、賣家名片、交易、分享、留言 ================= */
 
-  /* 雙按鈕確認視窗（取消 / 確定） */
-  window.b2Confirm = function(msg) {
-    return new Promise(resolve => {
-      const m = document.getElementById('b2-confirm-modal');
-      const t = document.getElementById('b2-confirm-text');
-      const okBtn = document.getElementById('b2-confirm-ok-btn');
-      const cancelBtn = document.getElementById('b2-confirm-cancel-btn');
-      if (!m || !t) return resolve(window.confirm(msg));
-      t.innerText = String(msg ?? '');
-      m.style.display = 'flex';
-      okBtn.onclick = () => { m.style.display = 'none'; resolve(true); };
-      cancelBtn.onclick = () => { m.style.display = 'none'; resolve(false); };
+  function b2Confirm(message, okText = '確定', cancelText = '取消') {
+    return new Promise((resolve) => {
+      const modal = document.getElementById('b2-confirm-modal'); // 若你的彈窗 ID 不同請對照替換
+      const msgEl = document.getElementById('b2-confirm-msg');
+      const okBtn = document.getElementById('b2-confirm-ok');
+      const cancelBtn = document.getElementById('b2-confirm-cancel');
+
+      if (!modal || !msgEl || !okBtn || !cancelBtn) {
+        return resolve(window.confirm(message));
+      }
+
+      msgEl.innerHTML = message;
+      okBtn.innerText = okText;
+      cancelBtn.innerText = cancelText;
+      modal.style.display = 'flex';
+
+      const cleanup = (result) => {
+        modal.style.display = 'none';
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+        resolve(result);
+      };
+
+      okBtn.onclick = () => cleanup(true);
+      cancelBtn.onclick = () => cleanup(false);
     });
-  };
+  }
 
   /* 呼叫 Supabase Edge Function 發送 LINE 推播 */
   async function sendLineDealNotification(payload) {
@@ -2088,6 +2105,7 @@
     // 流標（無人出價已結標）：競標類型 + 沒有買家 + 已超過結標時間（或 status 被後端改成 ended/expired）
     const isAuctionNoBidEnded = p.listing_type === 'auction'
       && !p.buyer_id
+      && !p.highest_bidder_id
       && (p.status === 'ended' || p.status === 'expired' || (p.auction_end_at && new Date(p.auction_end_at).getTime() <= Date.now()));
     const isAuction = p.listing_type === 'auction';
     const isSeller = currentUserId && String(p.seller_id) === String(currentUserId);
@@ -2131,22 +2149,31 @@
       if (isNaN(endMs)) {
         countdownEl.innerText = '時間格式錯誤';
       } else {
-        const updateTimer = () => {
+        const updateTimer = async () => {
           const diff = endMs - Date.now();
           if (diff <= 0) {
             countdownEl.innerText = '結標處理中...';
             clearInterval(auctionTimerInterval);
-            fetch(`${SUPABASE_URL}/functions/v1/auction-auto-settle`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-              },
-              body: JSON.stringify({ product_id: p.id })
-            }).finally(() => {
-              openDetailModal(p.id);
-              loadProducts(currentPage);
-            });
+            auctionTimerInterval = null;
+
+            // 隱藏出價列，避免歸零瞬間誤點出價
+            const bidRow = document.getElementById('d-auction-bid-row');
+            if (bidRow) bidRow.style.display = 'none';
+
+            // 主動觸發後端單筆結算（有 .eq('status', 'active') 防重複，多個人同時開著也安全）
+            try {
+              await supabaseClient.functions.invoke('auction-auto-settle', {
+                body: { product_id: p.id }
+              });
+            } catch (e) {
+              console.warn('auto settle error:', e);
+            }
+
+            // 等 1 秒讓資料庫寫入完成後，自動更新詳情頁與首頁列表（免手動 F5）
+            setTimeout(async () => {
+              await openDetailModal(p.id);
+              await loadProducts(currentPage);
+            }, 1000);
             return;
           }
           const d = Math.floor(diff / 86400000);
@@ -2287,7 +2314,6 @@
           <div style="padding:10px; background:#fdf9f0; border:1px solid #e6c687; border-radius:8px; font-size:13px;">
             <div style="font-weight:bold; color:#8a6d3b; margin-bottom:4px;">等待買家填寫收件資料中（剩餘 ${d} 天 ${h} 小時）</div>
             <div style="font-size:11px; color:#666; margin-bottom:8px;">買家填寫完畢後，系統將自動推播完整收件資訊給您。</div>
-            <button type="button" onclick="remindBuyerFillProfile(${p.id}, '${escapeHtml(p.buyer_id)}', '${escapeHtml(p.title)}')" style="width:100%; padding:8px; background:#F39800; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">發送提醒給買家</button>
           </div>
         `;
       } else {
@@ -2325,6 +2351,13 @@
     `;
 
     loadComments(id);
+    // 買家點進「待完成」的已成交商品時，自動彈出「基本資料確認」視窗（即使先前填過也要按確認）
+    if (isSold && isBuyer && pendingDealProductIds.has(String(p.id))) {
+      activeProductData = p;
+      setTimeout(() => {
+        openProfileModal('buyer_deal');
+      }, 250);
+    }
   }
   function openAuctionRules() {
     openModal('auction-rules-modal');
@@ -2336,7 +2369,7 @@
   }
 
   async function toggleFav(e, pid) {
-    event.stopPropagation();
+    e.stopPropagation();
     if (!await requireLogin('追蹤/收藏商品')) return;
     const s = String(pid);
     if (myFavorites.has(s)) {
@@ -2743,7 +2776,7 @@
   }
   async function handleUserBadgeClick() {
     if (typeof liff !== 'undefined' && !liff.isLoggedIn()) { liff.login(); return; }
-    openModal('profile-modal');
+    openProfileModal('optional');
   }
   const TW_ZIP_MAP = {
     "100":"台北市中正區","103":"台北市大同區","104":"台北市中山區","105":"台北市松山區","106":"台北市大安區","108":"台北市萬華區","110":"台北市信義區","111":"台北市士林區","112":"台北市北投區","114":"台北市內湖區","115":"台北市南港區","116":"台北市文山區",
@@ -3087,38 +3120,60 @@
     const favBtn = document.getElementById('d-fav-btn');
     if (favBtn && String(activeProductId) === s) favBtn.classList.add('active');
   }
-  // 自己點頭像：全部選填
+  // 1. 打開基本資料視窗（自動帶入資料庫裡存過的最新資料）
   async function openProfileModal(mode = 'optional') {
-  if (!await requireLogin('查看基本資料')) return;
-  profileModalMode = mode;
+    if (!await requireLogin('查看基本資料')) return;
+    profileModalMode = mode;
 
-  // 先撈取使用者已填過的基本資料並自動帶入欄位
-  const { data: prof } = await supabaseClient
-    .from('user_private_profiles')
-    .select('real_name, phone, contact_line_id, postal_code, address')
-    .eq('line_id', currentUserId)
-    .maybeSingle();
+    const { data: prof } = await supabaseClient
+      .from('user_private_profiles')
+      .select('real_name, phone, contact_line_id, postal_code, address')
+      .eq('line_id', currentUserId)
+      .maybeSingle();
 
-  const nameEl = document.getElementById('prof-name');
-  const phoneEl = document.getElementById('prof-phone');
-  const lineEl = document.getElementById('prof-line-id');
-  const postalEl = document.getElementById('prof-postal-code');
-  const cityEl = document.getElementById('prof-city-district');
-  const addrEl = document.getElementById('prof-address');
+    const nameEl = document.getElementById('prof-name');
+    const phoneEl = document.getElementById('prof-phone');
+    const lineEl = document.getElementById('prof-line-id');
+    const postalEl = document.getElementById('prof-postal-code');
+    const addrEl = document.getElementById('prof-address');
 
-  if (nameEl) nameEl.value = prof?.real_name || '';
-  if (phoneEl) phoneEl.value = prof?.phone || '';
-  if (lineEl) lineEl.value = prof?.contact_line_id || '';
-  if (postalEl) postalEl.value = prof?.postal_code || '';
-  if (cityEl) cityEl.value = '';
-  if (addrEl) addrEl.value = prof?.address || '';
+    if (nameEl) nameEl.value = prof?.real_name || '';
+    if (phoneEl) phoneEl.value = prof?.phone || '';
+    if (lineEl) lineEl.value = prof?.contact_line_id || '';
+    if (postalEl) postalEl.value = prof?.postal_code || '';
+    if (addrEl) addrEl.value = prof?.address || '';
 
-  const saveBtn = document.querySelector('#profile-modal button[type="submit"]');
-  if (saveBtn) {
-    saveBtn.innerText = (mode === 'buyer_deal') ? '確認送出（取得賣家聯絡方式）' : '儲存基本資料';
+    const saveBtn = document.querySelector('#profile-modal button[type="submit"]');
+    if (saveBtn) {
+      saveBtn.innerText = (mode === 'buyer_deal')
+        ? '確認送出（完成交易並互換資訊）'
+        : '儲存基本資料';
+    }
+    openModal('profile-modal');
   }
-  openModal('profile-modal');
-}
+  // 2. 打開「PO 商品」視窗時呼叫，從資料庫同步 LINE ID（不再吃 localStorage 舊暫存）
+  async function syncPostLineIdFromDB() {
+    if (!currentUserId) return;
+    const { data: prof } = await supabaseClient
+      .from('user_private_profiles')
+      .select('contact_line_id')
+      .eq('line_id', currentUserId)
+      .maybeSingle();
+
+    const postLineInput = document.getElementById('post-line-id'); // 請對照你 PO 商品表單的 input ID
+    if (postLineInput) {
+      postLineInput.value = prof?.contact_line_id || '';
+    }
+  }
+
+  // 3. 送出「PO 商品」時，若有填寫 LINE ID，順手同步寫回 user_private_profiles
+  async function saveSellerLineIdIfProvided(lineIdInputVal) {
+    const trimmed = String(lineIdInputVal || '').trim();
+    if (!currentUserId || !trimmed) return;
+    await supabaseClient
+      .from('user_private_profiles')
+      .upsert({ line_id: currentUserId, contact_line_id: trimmed }, { onConflict: 'line_id' });
+  }
   async function saveSellerQuickLineId(productId) {
     const val = (document.getElementById('d-seller-quick-line-id')?.value || '').trim();
     if (!val) return alert('請輸入要提供給買方的 LINE ID');
@@ -3145,72 +3200,34 @@
   async function checkPendingDealsOnLoad() {
     if (!currentUserId) return;
 
-    // 1. 撈出所有自己是買家或賣家、且已售出的商品
-    const { data: soldItems, error } = await supabaseClient
+    const { data: myDeals } = await supabaseClient
       .from('products')
-      .select('id, title, seller_id, buyer_id, sold_at, status')
+      .select('id, title, buyer_id, seller_id, status')
       .eq('status', 'sold')
-      .or(`buyer_id.eq.${currentUserId},seller_id.eq.${currentUserId}`)
-      .order('sold_at', { ascending: false });
+      .or(`buyer_id.eq.${currentUserId},seller_id.eq.${currentUserId}`);
 
-    if (error || !soldItems || soldItems.length === 0) return;
+    if (!myDeals?.length) return;
 
-    // 2. 撈出自己的基本資料（檢查賣家是否已填 LINE ID）
-    const { data: myProf } = await supabaseClient
-      .from('user_private_profiles')
-      .select('real_name, phone, address, contact_line_id')
-      .eq('line_id', currentUserId)
-      .maybeSingle();
-
-    const sellerHasLine = Boolean(myProf && myProf.contact_line_id && myProf.contact_line_id.trim());
-
-    pendingDealProductIds = new Set();
-    let pendingBuyerItems = [];
-    let pendingSellerItems = [];
-
-    for (const item of soldItems) {
-      const isBuyer = String(item.buyer_id) === String(currentUserId);
-      const isSeller = String(item.seller_id) === String(currentUserId);
-
-      // 買家端：每次成交後需「確認」基本資料（用 localStorage 記錄已確認過的商品 ID）
-      if (isBuyer) {
-        const confirmedKey = `b2_buyer_confirmed_${item.id}_${currentUserId}`;
-        const alreadyConfirmed = localStorage.getItem(confirmedKey) === '1';
-        if (!alreadyConfirmed) {
-          pendingDealProductIds.add(String(item.id));
-          pendingBuyerItems.push(item);
-        }
-      }
-
-      // 賣家端：只要自己沒填過 LINE ID 才算待完成；填過就不再提醒
-      if (isSeller && !sellerHasLine) {
-        pendingDealProductIds.add(String(item.id));
-        pendingSellerItems.push(item);
+    pendingDealProductIds.clear();
+    for (const d of myDeals) {
+      const isBuyer = String(d.buyer_id) === String(currentUserId);
+      const confirmedKey = isBuyer
+        ? `b2_buyer_confirmed_${d.id}_${currentUserId}`
+        : `b2_seller_confirmed_${d.id}_${currentUserId}`;
+      if (!localStorage.getItem(confirmedKey)) {
+        pendingDealProductIds.add(String(d.id));
       }
     }
 
-    const totalPending = pendingDealProductIds.size;
-    if (totalPending === 0) return;
-
-    // 3. 組合提示訊息（優先提示買家端，否則提示賣家端）
-    let msg = '';
-    if (pendingBuyerItems.length > 0) {
-      const first = pendingBuyerItems[0];
-      msg = `【您有 ${totalPending} 則交易尚未完成】\n\n` +
-            `您有一筆已成交的商品「${first.title}」，尚未完成收件與聯絡資料填寫，賣家目前無法收到您的資訊。\n\n` +
-            `⚠️ 提醒：若成交後 3 天內未完成填寫，賣方將有權取消交易並重新上架，後續亦可能影響您的平台使用權益。`;
-      const goFill = await b2Confirm(msg);
-      if (goFill) {
-        goToPendingSoldFilter();
-      }
-    } else if (pendingSellerItems.length > 0) {
-      const first = pendingSellerItems[0];
-      msg = `【您有 ${totalPending} 則交易尚未完成】\n\n` +
-            `您的商品「${first.title}」已成功售出！\n` +
-            `目前尚未填寫 LINE ID，買家將無法收到您的聯繫方式。是否立即前往商品頁補填？`;
-      const goFill = await b2Confirm(msg, '前往填寫', '稍後再說');
-      if (goFill) {
-        goToPendingSoldFilter();
+    if (pendingDealProductIds.size > 0) {
+      const goNow = await b2Confirm(
+        `【您有 ${pendingDealProductIds.size} 則交易尚未完成】<br><br>請前往個人已成交頁面完成資料確認，以利雙方聯繫。<br><span style="font-size:12px;color:#8a6d3b;">⚠️ 提醒：成交後 3 天內未完成，對方有權取消交易並影響使用權益。</span>`,
+        '立即完成',
+        '稍後再說'
+      );
+      if (goNow) {
+        currentFilterStatus = 'won';
+        await loadProducts(1);
       }
     }
   }
