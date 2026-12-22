@@ -818,6 +818,16 @@
       border: 3px solid #d56c6c !important;
       box-sizing: border-box;
     }
+    .badge-pending-deal {
+      display: inline-block;
+      background: #8e9496;
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 2px 7px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
   </style>
 </head>
 <body>
@@ -1215,7 +1225,15 @@
             <label>商品照片（最多 5 張，自動壓縮）</label>
             <input type="file" id="p-images" accept="image/*" multiple>
           </div>
-
+          <div style="margin-top:12px; padding:10px; background:#fdf9f7; border:1px dashed #648185; border-radius:8px;">
+            <label for="p-seller-line-id" style="display:block; font-size:12px; font-weight:bold; color:#648185; margin-bottom:4px;">
+              LINE ID（選填）
+            </label>
+            <input type="text" id="p-seller-line-id" placeholder="例：my_line_id（不會顯示在商品頁）" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box;">
+            <div style="font-size:11px; color:#666; margin-top:4px;">
+              ※ 此資訊不會顯示在商品頁面，僅於成交時供買方聯繫。
+            </div>
+          </div>
           <button type="submit" id="submit-btn" class="submit-btn">確認刊登</button>
         </form>
       </div>
@@ -1490,6 +1508,8 @@
   const PAGE_SIZE = 20;
   let currentPage = 1;
   let auctionTimerInterval = null;
+  let profileModalMode = 'optional'; // 'optional' = 自己點頭像（全選填）, 'buyer_deal' = 成交後買家（全必填）
+  let pendingDealProductIds = new Set(); // 存放目前登入者「待完成資料」的成交商品 ID
 
   /* ================= 3. 母嬰專屬分類與動態勾選設定 ================= */
   const TRADING_AREAS = [
@@ -1788,13 +1808,35 @@
     const { data: products, count, error } = await query;
     if (error) { container.innerHTML = '<div class="empty-msg">載入失敗（請確認 Supabase URL/KEY 已設定）</div>'; return; }
     if (!products?.length) { container.innerHTML = '<div class="empty-msg">目前查無符合條件的商品</div>'; return; }
+    
+    // 自動隱藏超過 7 天未重新上架的流標商品（賣家在「我的賣場」仍可看見）
+    const nowMs = Date.now();
+    const visibleProducts = products.filter(item => {
+      if (currentFilterStatus === 'mine') return true;
+      const isNoBidExpired = item.listing_type === 'auction' && item.status !== 'sold' && item.auction_end_at && new Date(item.auction_end_at).getTime() <= nowMs;
+      if (!isNoBidExpired) return true;
+      const expiredOver7Days = (nowMs - new Date(item.auction_end_at).getTime()) > (7 * 24 * 60 * 60 * 1000);
+      return !expiredOver7Days;
+    });
 
-    container.innerHTML = products.map(item => {
+    // 1. 將未完成資料填寫的交易排在最上方
+    const sortedData = [...products].sort((a, b) => {
+      const aPending = pendingDealProductIds.has(String(a.id)) ? 1 : 0;
+      const bPending = pendingDealProductIds.has(String(b.id)) ? 1 : 0;
+      return bPending - aPending;
+    });
+
+    // 2. 渲染商品卡片
+    container.innerHTML = sortedData.map(item => {
       const img = sanitizeUrl(item.image_urls?.[0] || item.image_url);
       const isFav = myFavorites.has(String(item.id));
       const isSold = item.status === 'sold';
+      const isAuctionEndedNoBid = item.listing_type === 'auction' && !isSold && item.auction_end_at && new Date(item.auction_end_at).getTime() <= Date.now();
       const displayPrice = isSold && item.final_price ? Number(item.final_price) : Number(item.price);
       const areaShort = item.trading_areas ? item.trading_areas.split(',')[0].trim() : '';
+      const pendingBadge = pendingDealProductIds.has(String(item.id))
+        ? `<span class="badge-pending-deal">待完成</span>`
+        : '';
 
       return `
         <div class="product-card" onclick="openDetailModal(${Number(item.id)})">
@@ -1806,12 +1848,13 @@
             <div class="product-tags">
               <span class="badge">${escapeHtml(item.condition?.substring(0,2) || 'B')}</span>
               ${areaShort ? `<span class="badge-area">${escapeHtml(areaShort)}</span>` : ''}
-              ${item.listing_type === 'auction' && !isSold ? `<span class="auction-time-badge">${formatShortTimeLeft(item.auction_end_at)}</span>` : ''}
+              ${item.listing_type === 'auction' && !isSold && !isAuctionEndedNoBid ? `<span class="auction-time-badge">${formatShortTimeLeft(item.auction_end_at)}</span>` : ''}
             </div>
             <div class="product-title">${escapeHtml(item.title)}</div>
             <div class="product-price-row">
               <div class="product-price">NT$ ${displayPrice.toLocaleString()}</div>
-              ${isSold ? '<span class="sold-badge">已售出</span>' : ''}
+              ${isSold ? '<span class="sold-badge">已售出</span>' : (isAuctionEndedNoBid ? '<span class="sold-badge" style="background:#8e9496;">已結標</span>' : '')}
+              ${pendingBadge}
             </div>
           </div>
         </div>`;
@@ -1846,18 +1889,15 @@
   async function handleOpenPostModal() {
     if (!await requireLogin('刊登商品')) return;
 
-    // 賣家刊登只要有填寫聯絡用 LINE ID 即可，不強制先填姓名/電話/地址
+    // 不再阻擋賣家！有填過 LINE ID 就自動帶入輸入框
     const { data: prof } = await supabaseClient
       .from('user_private_profiles')
       .select('contact_line_id')
       .eq('line_id', currentUserId)
       .maybeSingle();
 
-    if (!prof || !prof.contact_line_id) {
-      alert("刊登商品前，請先填寫「LINE ID」作為聯繫方式！\n成交後，系統會將您的 LINE ID 提供給買家聯繫。");
-      openModal('profile-modal');
-      return;
-    }
+    const lineInput = document.getElementById('p-seller-line-id');
+    if (lineInput) lineInput.value = prof?.contact_line_id || '';
 
     handlePostCategoryChange();
     initTradingAreasCheckboxes();
@@ -1898,6 +1938,14 @@
       const areas = Array.from(document.querySelectorAll('input[name="p-area"]:checked')).map(el => el.value).join(', ');
       const finalImages = imageUrls.length ? imageUrls : [`${SITE_BASE_URL}/product-image.png`];
 
+      const sellerLineInput = (document.getElementById('p-seller-line-id')?.value || '').trim();
+      if (sellerLineInput) {
+        await supabaseClient
+          .from('user_private_profiles')
+          .upsert({ line_id: currentUserId, contact_line_id: sellerLineInput, updated_at: new Date().toISOString() }, { onConflict: 'line_id' });
+      }
+
+      // 2. 再接著新增商品（from 和 insert 要連在一起）
       const { data: newProd, error } = await supabaseClient
         .from('products')
         .insert({
@@ -2142,6 +2190,34 @@
     } else {
       soldBox.style.display = 'none';
     }
+    // 流標（無人下標已結標）且為賣家本人：顯示 7 天內重新上架操作區
+    const isAuctionNoBidEnded = p.listing_type === 'auction' && !isSold && p.auction_end_at && new Date(p.auction_end_at).getTime() <= Date.now();
+    if (isAuctionNoBidEnded && isSeller && soldBox) {
+      const endMs = new Date(p.auction_end_at).getTime();
+      const relistDeadlineMs = endMs + 7 * 24 * 60 * 60 * 1000;
+      const remainMs = relistDeadlineMs - Date.now();
+
+      if (remainMs > 0) {
+        const d = Math.floor(remainMs / 86400000);
+        const h = Math.floor((remainMs % 86400000) / 3600000);
+        soldBox.innerHTML = `
+          <div style="padding:10px; background:#fdf9f0; border:1px solid #e6c687; border-radius:8px; font-size:13px;">
+            <div style="font-weight:bold; color:#8a6d3b; margin-bottom:4px;">商品已結標（無人出價）</div>
+            <div style="font-size:11px; color:#666; margin-bottom:8px;">
+              您可於 <strong>${d} 天 ${h} 小時內</strong>重新上架；超過 7 天未處理系統將自動下架該商品。
+            </div>
+            <button type="button" onclick="openRelistModal(${p.id}, ${p.buy_now_price || 'null'})" style="width:100%; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新上架（設定下次結標時間與直購價）</button>
+          </div>
+        `;
+      } else {
+        soldBox.innerHTML = `
+          <div style="padding:10px; background:#f5f5f5; border:1px solid #ccc; border-radius:8px; font-size:13px; color:#666;">
+            <strong>此商品已超過 7 天未重新上架，已自動下架。</strong>
+          </div>
+        `;
+      }
+      soldBox.style.display = 'block';
+    }
     // 檢查買家是否已填寫基本資料
     let buyerHasProfile = false;
     if (isSold && p.buyer_id) {
@@ -2158,9 +2234,25 @@
       const soldMs = p.sold_at ? new Date(p.sold_at).getTime() : Date.now();
       const deadlineMs = soldMs + 3 * 24 * 60 * 60 * 1000; // 3 天期限
       const remainMs = deadlineMs - Date.now();
+      // 先撈出賣家自己目前填寫的 contact_line_id
+      const { data: myProf } = await supabaseClient
+        .from('user_private_profiles')
+        .select('contact_line_id')
+        .eq('line_id', currentUserId)
+        .maybeSingle();
 
+      const sellerLineBoxHtml = `
+        <div style="margin-bottom:10px; padding:10px; background:#fff; border:1px solid #648185; border-radius:8px;">
+          <div style="font-size:12px; font-weight:bold; color:#648185; margin-bottom:6px;">要提供給買方的 LINE ID</div>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="d-seller-quick-line-id" value="${escapeHtml(myProf?.contact_line_id || '')}" placeholder="輸入您的 LINE ID" style="flex:1; padding:7px; border:1px solid #ccc; border-radius:6px; font-size:13px;">
+            <button type="button" onclick="saveSellerQuickLineId(${p.id})" style="padding:7px 14px; background:#648185; color:#fff; border:none; border-radius:6px; font-size:13px; font-weight:bold; cursor:pointer;">確認</button>
+          </div>
+        </div>
+      `;
       if (buyerHasProfile) {
         dealBox.innerHTML = `
+          ${sellerLineBoxHtml}
           <div style="padding:10px; background:#f0f7f4; border:1px solid #648185; border-radius:8px; font-size:13px;">
             <div style="font-weight:bold; color:#648185; margin-bottom:6px;">買家已完成收件資料填寫</div>
             <button type="button" onclick="resendDealInfo(${p.id})" style="width:100%; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新傳送買/賣家資訊到 LINE</button>
@@ -2172,7 +2264,7 @@
         dealBox.innerHTML = `
           <div style="padding:10px; background:#fdf9f0; border:1px solid #e6c687; border-radius:8px; font-size:13px;">
             <div style="font-weight:bold; color:#8a6d3b; margin-bottom:4px;">等待買家填寫收件資料中（剩餘 ${d} 天 ${h} 小時）</div>
-            <div style="font-size:11px; color:#666; margin-bottom:8px;">買家填寫完畢後，系統將自動推播完整收件泡泡圖卡給您。</div>
+            <div style="font-size:11px; color:#666; margin-bottom:8px;">買家填寫完畢後，系統將自動推播完整收件資訊給您。</div>
             <button type="button" onclick="remindBuyerFillProfile(${p.id}, '${escapeHtml(p.buyer_id)}', '${escapeHtml(p.title)}')" style="width:100%; padding:8px; background:#F39800; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">發送提醒給買家</button>
           </div>
         `;
@@ -2649,26 +2741,67 @@
     }
   }
   async function handleSaveProfile(e) {
-    e.preventDefault();
-    const phone = document.getElementById('prof-phone').value.trim();
-    if (!/^09\d{8}$/.test(phone)) {
-      alert('請輸入正確的手機號碼格式（09開頭，共10碼數字）');
-      return;
-    }
-    const cityDistrict = document.getElementById('prof-city-district')?.value.trim() || '';
-    const detailAddr = document.getElementById('prof-address').value.trim();
+    if (e) e.preventDefault();
+    if (!currentUserId) return alert('請先登入 LINE');
+
+    const realName = (document.getElementById('prof-name')?.value || '').trim();
+    const phone = (document.getElementById('prof-phone')?.value || '').trim();
+    const contactLineId = (document.getElementById('prof-line-id')?.value || '').trim();
+    const postalCode = (document.getElementById('prof-postal-code')?.value || '').trim();
+    const cityDistrict = (document.getElementById('prof-city-district')?.value || '').trim();
+    const detailAddr = (document.getElementById('prof-address')?.value || '').trim();
     const fullAddr = `${cityDistrict}${detailAddr}`;
 
-    await supabaseClient.from('user_private_profiles').upsert({
-      line_id: currentUserId,
-      real_name: document.getElementById('prof-name').value.trim(),
-      phone: phone,
-      contact_line_id: document.getElementById('prof-line-id').value.trim(),
-      postal_code: document.getElementById('prof-postal-code').value.trim(),
-      address: fullAddr
-    });
+    // 只有在「買家成交後」模式，才強制全部必填
+    if (profileModalMode === 'buyer_deal') {
+      if (!realName || !phone || !contactLineId || !detailAddr) {
+        return alert('為了提供收件資訊給賣家，姓名、手機、LINE ID 與收件地址皆為必填喔！');
+      }
+      if (!/^09\d{8}$/.test(phone)) {
+        return alert('請輸入正確的手機號碼格式（09開頭，共10碼數字）');
+      }
+    } else {
+      // 自己點頭像：全部選填，有填手機才檢查格式
+      if (phone && !/^09\d{8}$/.test(phone)) {
+        return alert('手機號碼格式需為 09 開頭，共 10 碼數字（不填請留空）');
+      }
+    }
+
+    const { error } = await supabaseClient
+      .from('user_private_profiles')
+      .upsert({
+        line_id: currentUserId,
+        real_name: realName || null,
+        phone: phone || null,
+        contact_line_id: contactLineId || null,
+        postal_code: postalCode || null,
+        address: fullAddr || null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'line_id' });
+
+    if (error) return alert('儲存失敗：' + error.message);
+
+    // 如果是成交後買家填完送出，立刻觸發互換泡泡圖卡
+    const wasBuyerDeal = (profileModalMode === 'buyer_deal');
+    profileModalMode = 'optional';
     closeModal('profile-modal');
-    alert('基本資料已儲存！');
+
+    if (wasBuyerDeal && activeProductData && activeProductData.status === 'sold') {
+      await sendLineDealNotification({
+        type: 'deal_closed',
+        product_id: activeProductData.id,
+        title: activeProductData.title,
+        price: activeProductData.final_price || activeProductData.price,
+        seller_id: activeProductData.seller_id,
+        buyer_id: currentUserId
+      });
+      localStorage.setItem(`b2_buyer_confirmed_${activeProductData.id}_${currentUserId}`, '1');
+      pendingDealProductIds.delete(String(activeProductData.id));
+      alert('資料已送出！已將完整收件資訊傳送給賣家，並將賣家聯絡方式推播至您的 LINE。');
+      openDetailModal(activeProductData.id);
+    } else {
+      alert('基本資料已儲存！');
+    }
   }
   async function handleResendDealInfo() {
     if (!activeProductData || !currentUserId) return;
@@ -2725,6 +2858,9 @@
     await loadProducts(1).catch(() => {});
     document.getElementById('loading-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
+    if (currentUserId) {
+      await checkPendingDealsOnLoad();
+    }
   }
   function togglePromoQrCode() {
     const box = document.getElementById('promo-qr-box');
@@ -2924,6 +3060,177 @@
     const favBtn = document.getElementById('d-fav-btn');
     if (favBtn && String(activeProductId) === s) favBtn.classList.add('active');
   }
+  // 自己點頭像：全部選填
+  async function openProfileModal(mode = 'optional') {
+    if (!await requireLogin('查看基本資料')) return;
+    profileModalMode = mode;
+
+    // 若有標題提示元素可順便動態提醒
+    const saveBtn = document.querySelector('#profile-modal button[type="submit"]');
+    if (saveBtn) {
+      saveBtn.innerText = (mode === 'buyer_deal') ? '確認送出（取得賣家聯絡方式）' : '儲存基本資料';
+    }
+    openModal('profile-modal');
+  }
+  async function saveSellerQuickLineId(productId) {
+    const val = (document.getElementById('d-seller-quick-line-id')?.value || '').trim();
+    if (!val) return alert('請輸入要提供給買方的 LINE ID');
+
+    const { error } = await supabaseClient
+      .from('user_private_profiles')
+      .upsert({ line_id: currentUserId, contact_line_id: val, updated_at: new Date().toISOString() }, { onConflict: 'line_id' });
+    if (error) return alert('儲存失敗：' + error.message);
+
+    alert('已更新 LINE ID！成交後將提供此 ID 給買方聯繫。');
+    if (activeProductData && activeProductData.status === 'sold' && activeProductData.buyer_id) {
+      // 若買家已成交，順便重新推播最新聯絡資訊
+      await sendLineDealNotification({
+        type: 'deal_closed',
+        product_id: activeProductData.id,
+        title: activeProductData.title,
+        price: activeProductData.final_price || activeProductData.price,
+        seller_id: currentUserId,
+        buyer_id: activeProductData.buyer_id
+      });
+    }
+  }
+  // 檢查目前登入者是否有「尚未完成資料填寫」的成交商品
+  async function checkPendingDealsOnLoad() {
+    if (!currentUserId) return;
+
+    // 1. 撈出所有自己是買家或賣家、且已售出的商品
+    const { data: soldItems, error } = await supabaseClient
+      .from('products')
+      .select('id, title, seller_id, buyer_id, sold_at, status')
+      .eq('status', 'sold')
+      .or(`buyer_id.eq.${currentUserId},seller_id.eq.${currentUserId}`)
+      .order('sold_at', { ascending: false });
+
+    if (error || !soldItems || soldItems.length === 0) return;
+
+    // 2. 撈出自己的基本資料（檢查賣家是否已填 LINE ID）
+    const { data: myProf } = await supabaseClient
+      .from('user_private_profiles')
+      .select('real_name, phone, address, contact_line_id')
+      .eq('line_id', currentUserId)
+      .maybeSingle();
+
+    const sellerHasLine = Boolean(myProf && myProf.contact_line_id && myProf.contact_line_id.trim());
+
+    pendingDealProductIds = new Set();
+    let pendingBuyerItems = [];
+    let pendingSellerItems = [];
+
+    for (const item of soldItems) {
+      const isBuyer = String(item.buyer_id) === String(currentUserId);
+      const isSeller = String(item.seller_id) === String(currentUserId);
+
+      // 買家端：每次成交後需「確認」基本資料（用 localStorage 記錄已確認過的商品 ID）
+      if (isBuyer) {
+        const confirmedKey = `b2_buyer_confirmed_${item.id}_${currentUserId}`;
+        const alreadyConfirmed = localStorage.getItem(confirmedKey) === '1';
+        if (!alreadyConfirmed) {
+          pendingDealProductIds.add(String(item.id));
+          pendingBuyerItems.push(item);
+        }
+      }
+
+      // 賣家端：只要自己沒填過 LINE ID 才算待完成；填過就不再提醒
+      if (isSeller && !sellerHasLine) {
+        pendingDealProductIds.add(String(item.id));
+        pendingSellerItems.push(item);
+      }
+    }
+
+    const totalPending = pendingDealProductIds.size;
+    if (totalPending === 0) return;
+
+    // 3. 組合提示訊息（優先提示買家端，否則提示賣家端）
+    let msg = '';
+    if (pendingBuyerItems.length > 0) {
+      const first = pendingBuyerItems[0];
+      msg = `【您有 ${totalPending} 則交易尚未完成】\n\n` +
+            `您有一筆已成交的商品「${first.title}」，尚未完成收件與聯絡資料填寫，賣家目前無法收到您的資訊。\n\n` +
+            `⚠️ 提醒：若成交後 3 天內未完成填寫，賣方將有權取消交易並重新上架，後續亦可能影響您的平台使用權益。`;
+      const goFill = await b2Confirm(msg);
+      if (goFill) {
+        goToPendingSoldFilter();
+      }
+    } else if (pendingSellerItems.length > 0) {
+      const first = pendingSellerItems[0];
+      msg = `【您有 ${totalPending} 則交易尚未完成】\n\n` +
+            `您的商品「${first.title}」已成功售出！\n` +
+            `目前尚未填寫 LINE ID，買家將無法收到您的聯繫方式。是否立即前往商品頁補填？`;
+      const goFill = await b2Confirm(msg, '前往填寫', '稍後再說');
+      if (goFill) {
+        goToPendingSoldFilter();
+      }
+    }
+  }
+
+  // 跳轉到篩選「已成交／已售出」的清單並重新載入（未完成會排在最上方）
+  function goToPendingSoldFilter() {
+    currentFilterStatus = 'sold';
+    const filterEl = document.getElementById('filter-status');
+    if (filterEl) filterEl.value = 'sold';
+    loadProducts(1);
+  }
+  // 開啟流標重新上架彈窗
+  function openRelistModal(productId, currentBuyNowPrice) {
+    document.getElementById('relist-product-id').value = productId;
+    const buyNowInput = document.getElementById('relist-buy-now-price');
+    if (buyNowInput) buyNowInput.value = currentBuyNowPrice || '';
+
+    // 預設結標日期帶入 3 天後
+    const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const dateInput = document.getElementById('relist-end-date');
+    if (dateInput) {
+      dateInput.value = `${yyyy}-${mm}-${dd}`;
+      dateInput.min = new Date().toISOString().split('T')[0];
+    }
+    openModal('relist-modal');
+  }
+
+  // 送出重新上架（更新結標時間、直購價，並把 created_at 改為現在讓商品回到最上方）
+  async function submitRelistAuction(e) {
+    e.preventDefault();
+    if (!await requireLogin('重新上架商品')) return;
+
+    const productId = Number(document.getElementById('relist-product-id').value);
+    const d = document.getElementById('relist-end-date').value;
+    const h = document.getElementById('relist-end-hour').value;
+    const buyNowVal = document.getElementById('relist-buy-now-price').value;
+
+    const newEndAt = `${d}T${h}:00:00+08:00`;
+    if (new Date(newEndAt).getTime() <= Date.now()) {
+      return alert('下次結標時間必須晚於現在時間喔！');
+    }
+
+    const { error } = await supabaseClient
+      .from('products')
+      .update({
+        status: 'active',
+        auction_end_at: newEndAt,
+        buy_now_price: buyNowVal ? Number(buyNowVal) : null,
+        buyer_id: null,
+        highest_bidder_id: null,
+        final_price: null,
+        sold_at: null,
+        created_at: new Date().toISOString() // 讓重新上架的商品回到列表最上方
+      })
+      .eq('id', productId)
+      .eq('seller_id', currentUserId);
+
+    if (error) return alert('重新上架失敗：' + error.message);
+
+    closeModal('relist-modal');
+    alert('重新上架成功！商品已回到列表最上方。');
+    await openDetailModal(productId);
+    await loadProducts(1);
+  }
   main();
 </script>
   <!-- 管理員檢舉處理後台 Modal -->
@@ -2936,6 +3243,43 @@
       <div id="admin-reports-list" style="display:flex; flex-direction:column; gap:10px;">
         <div style="color:#666; font-size:13px;">載入中...</div>
       </div>
+    </div>
+  </div>
+  <!-- 流標商品重新上架 Modal -->
+  <div id="relist-modal" class="modal" style="display:none;">
+    <div class="modal-content" style="max-width:420px; width:92%;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:#648185;">重新上架流標商品</h3>
+        <button type="button" onclick="closeModal('relist-modal')" style="background:none; border:none; font-size:20px; cursor:pointer;">×</button>
+      </div>
+      <div style="font-size:12px; color:#8a6d3b; background:#fdf9f0; border:1px solid #e6c687; border-radius:6px; padding:8px; margin-bottom:12px;">
+        提醒：已結標（流標）商品須於結標後 <strong>7 天內</strong> 重新上架，超過 7 天未處理將自動下架。重新上架後商品會回到列表最上方。
+      </div>
+      <form id="relist-form" onsubmit="submitRelistAuction(event)">
+        <input type="hidden" id="relist-product-id">
+        <div style="margin-bottom:10px;">
+          <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:4px;">下次結標日期</label>
+          <input type="date" id="relist-end-date" required style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box;">
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:4px;">下次結標時間（小時）</label>
+          <select id="relist-end-hour" required style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box;">
+            <option value="09">09:00</option>
+            <option value="12">12:00</option>
+            <option value="15">15:00</option>
+            <option value="18">18:00</option>
+            <option value="20" selected>20:00</option>
+            <option value="21">21:00</option>
+            <option value="22">22:00</option>
+            <option value="23">23:00</option>
+          </select>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:4px;">直購價格（NT$，選填）</label>
+          <input type="number" id="relist-buy-now-price" min="0" placeholder="留空代表不設直購價" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box;">
+        </div>
+        <button type="submit" style="width:100%; padding:10px; background:#648185; color:#fff; border:none; border-radius:8px; font-weight:bold; font-size:14px; cursor:pointer;">確認重新上架</button>
+      </form>
     </div>
   </div>
 </body>
