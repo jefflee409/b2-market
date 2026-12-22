@@ -2114,14 +2114,16 @@
         statusBadgeEl.style.display = 'none';
       }
     }
-    document.getElementById('d-bid-box').style.display = isSold ? 'none' : 'block';
-    document.getElementById('d-fixed-btn-row').style.display = isAuction ? 'none' : 'flex';
-    document.getElementById('d-auction-bid-row').style.display = isAuction ? 'block' : 'none';
+    const isEnded = isSold || isAuctionNoBidEnded;
+
+    document.getElementById('d-bid-box').style.display = isEnded ? 'none' : 'block';
+    document.getElementById('d-fixed-btn-row').style.display = (isAuction || isEnded) ? 'none' : 'flex';
+    document.getElementById('d-auction-bid-row').style.display = (isAuction && !isEnded) ? 'block' : 'none';
 
     // 3. 競標倒數計時
     const timerBox = document.getElementById('d-auction-timer-box');
     const countdownEl = document.getElementById('d-auction-countdown');
-    if (isAuction && !isSold && p.auction_end_at) {
+    if (isAuction && !isEnded && p.auction_end_at) {
       timerBox.style.display = 'flex';
       const endMs = new Date(p.auction_end_at).getTime();
 
@@ -2223,17 +2225,13 @@
             <div style="font-size:11px; color:#666; margin-bottom:8px;">
               您可於 <strong>${d} 天 ${h} 小時內</strong>重新上架；超過 7 天未處理系統將自動下架。
             </div>
-            <div style="display:flex; gap:8px;">
-              <button type="button" onclick="openRelistModal(${p.id}, ${p.buy_now_price || 'null'})" style="flex:1; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新上架</button>
-              <button type="button" onclick="deleteProduct(${p.id})" style="flex:1; padding:8px; background:#d56c6c; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">刪除商品</button>
-            </div>
+            <button type="button" onclick="openRelistModal(${p.id}, ${Number(p.price || 0)}, ${Number(p.bid_increment || 100)}, ${p.buy_now_price || 'null'})" style="width:100%; padding:9px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新上架</button>
           </div>
         `;
       } else {
         soldBox.innerHTML = `
           <div style="padding:10px; background:#f5f5f5; border:1px solid #ccc; border-radius:8px; font-size:13px; color:#666;">
-            <div style="margin-bottom:8px;"><strong>此商品已超過 7 天未重新上架，已自動下架。</strong></div>
-            <button type="button" onclick="deleteProduct(${p.id})" style="width:100%; padding:8px; background:#d56c6c; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">刪除商品</button>
+            <strong>此商品已超過 7 天未重新上架，已自動下架。</strong>
           </div>
         `;
       }
@@ -3197,8 +3195,10 @@
     loadProducts(1);
   }
   // 開啟流標重新上架彈窗
-  function openRelistModal(productId, currentBuyNowPrice) {
+  function openRelistModal(productId, currentPrice, currentBidInc, currentBuyNowPrice) {
     document.getElementById('relist-product-id').value = productId;
+    document.getElementById('relist-start-price').value = currentPrice || '';
+    document.getElementById('relist-bid-increment').value = currentBidInc || 100;
     const buyNowInput = document.getElementById('relist-buy-now-price');
     if (buyNowInput) buyNowInput.value = currentBuyNowPrice || '';
 
@@ -3223,17 +3223,24 @@
     const productId = Number(document.getElementById('relist-product-id').value);
     const d = document.getElementById('relist-end-date').value;
     const h = document.getElementById('relist-end-hour').value;
+    const startPrice = Number(document.getElementById('relist-start-price').value);
+    const bidIncrement = Number(document.getElementById('relist-bid-increment').value);
     const buyNowVal = document.getElementById('relist-buy-now-price').value;
 
     const newEndAt = `${d}T${h}:00:00+08:00`;
     if (new Date(newEndAt).getTime() <= Date.now()) {
       return alert('下次結標時間必須晚於現在時間喔！');
     }
+    if (buyNowVal && Number(buyNowVal) <= startPrice) {
+      return alert('直購價格必須高於起標價喔！');
+    }
 
     const { error } = await supabaseClient
       .from('products')
       .update({
         status: 'active',
+        price: startPrice,
+        bid_increment: bidIncrement,
         auction_end_at: newEndAt,
         buy_now_price: buyNowVal ? Number(buyNowVal) : null,
         buyer_id: null,
@@ -3294,6 +3301,16 @@
             <option value="22">22:00</option>
             <option value="23">23:00</option>
           </select>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <div style="flex:1;">
+            <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:4px;">起標價／開價（NT$）</label>
+            <input type="number" id="relist-start-price" min="1" required style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box;">
+          </div>
+          <div style="flex:1;">
+            <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:4px;">每標加價（NT$）</label>
+            <input type="number" id="relist-bid-increment" min="1" required style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box;">
+          </div>
         </div>
         <div style="margin-bottom:14px;">
           <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:4px;">直購價格（NT$，選填）</label>
