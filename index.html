@@ -1323,6 +1323,7 @@
             <button type="button" id="admin-verify-btn" onclick="handleAdminAction('toggle_verify')" style="flex:1; padding:8px; background:#FFFFFF; color:#648185; border:1px solid #648185; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">設為特約賣家</button>
             <button type="button" id="admin-pin-btn" onclick="handleAdminAction('toggle_pin')" style="flex:1; padding:8px; background:#FFFFFF; color:#648185; border:1px solid #648185; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">置頂商品</button>
             <button type="button" onclick="handleAdminAction('force_delete')" style="flex:1; padding:8px; background:#d56c6c; color:#FFFFFF; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">強制刪除</button>
+            <button type="button" id="admin-end-5m-btn" onclick="handleAdminAction('end_in_5m')" style="flex:1; padding:8px; background:#d56c6c; color:#FFFFFF; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">5分鐘後結標</button>
           </div>
         </div>
 
@@ -2124,8 +2125,10 @@
     if (isCurrentUserAdmin) {
       const vBtn = document.getElementById('admin-verify-btn');
       const pBtn = document.getElementById('admin-pin-btn');
+      const eBtn = document.getElementById('admin-end-5m-btn');
       if (vBtn) vBtn.innerText = isVerified ? '取消特約標章' : '設為特約賣家';
       if (pBtn) pBtn.innerText = p.is_pinned ? '取消置頂' : '置頂商品';
+      if (eBtn) eBtn.style.display = (isAuction && !isSold) ? 'block' : 'none';
     }
 
     // 7. 分享按鈕（左：分享到社團、右：分享給好友）
@@ -2193,6 +2196,17 @@
       if (!await b2Confirm('【管理員強制刪除】確定要徹底刪除此商品嗎？')) return;
       await supabaseClient.from('products').delete().eq('id', activeProductData.id);
       closeModal('detail-modal');
+      loadProducts(currentPage);
+    } else if (action === 'end_in_5m') {
+      if (!await b2Confirm('確定將此競標商品設為「5 分鐘後結標」（供測試自動結標與推播）？')) return;
+      const newEndAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+      const { error } = await supabaseClient
+        .from('products')
+        .update({ auction_end_at: newEndAt })
+        .eq('id', activeProductData.id);
+      if (error) return alert('設定失敗：' + error.message);
+      alert('已設為 5 分鐘後結標！');
+      openDetailModal(activeProductData.id);
       loadProducts(currentPage);
     }
   }
