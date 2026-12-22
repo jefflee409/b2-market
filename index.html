@@ -916,6 +916,7 @@
         <button type="button" onclick="closeAllGarminDrawers(); alert('管理員模式已啟用：請直接點擊任一商品詳情頁底部的「管理員控制台」進行置頂、認證賣家或強制刪除。');" style="padding: 8px 14px; background: #D54B1A; color: #FFFFFF; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">
           管理員後台說明
         </button>
+        <button type="button" id="menu-admin-reports-btn" onclick="openAdminReportsModal()" style="display:none; width:100%; padding:10px; background:#d56c6c; color:#FFFFFF; border:none; border-radius:8px; font-weight:bold; cursor:pointer; margin-top:8px;">管理員後台（檢舉處理）</button>
       </div>
     </div>
 
@@ -1459,6 +1460,9 @@
 </div>
 
 <script>
+
+  let currentUserBanned = false;
+
   /* ================= 1. 獨立專案設定區（建立完新專案後填入這裡） ================= */
   const MY_LIFF_ID = "2013241403-jImF2amX";
   const SUPABASE_URL = "https://bmxziztmdfcxhgaggciy.supabase.co";
@@ -2100,7 +2104,7 @@
       histEl.innerHTML = visibleBids.map(b => `
         <div class="bid-history-item">
           <span>${b.is_private ? '🔒 私人議價' : '競標出價'}：<strong>NT$ ${Number(b.bid_amount).toLocaleString()}</strong></span>
-          ${isSeller && !isSold ? `<button type="button" onclick="acceptOffer(${p.id}, '${escapeHtml(b.user_id)}', ${Number(b.bid_amount)})" style="background:#648185;color:#fff;border:none;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:bold;cursor:pointer;">接受成交</button>` : ''}
+          ${isSeller && !isSold && b.is_private ? `<button type="button" onclick="acceptOffer(${p.id}, '${escapeHtml(b.user_id)}', ${Number(b.bid_amount)})" style="background:#648185;color:#fff;border:none;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:bold;cursor:pointer;">接受成交</button>` : ''}
         </div>
       `).join('');
     } else {
@@ -2130,6 +2134,54 @@
       document.getElementById('d-deal-status-text').innerText = p.deal_status === 'completed' ? '交易已完成' : '等待買家確認收貨';
     } else {
       soldBox.style.display = 'none';
+    }
+    // 檢查買家是否已填寫基本資料
+    let buyerHasProfile = false;
+    if (isSold && p.buyer_id) {
+      const { data: bp } = await supabaseClient
+        .from('user_private_profiles')
+        .select('real_name, phone, address')
+        .eq('line_id', p.buyer_id)
+        .maybeSingle();
+      buyerHasProfile = Boolean(bp && bp.real_name && bp.phone && bp.address);
+    }
+
+    const dealBox = document.getElementById('d-sold-deal-box');
+    if (dealBox && isSold && isSeller) {
+      const soldMs = p.sold_at ? new Date(p.sold_at).getTime() : Date.now();
+      const deadlineMs = soldMs + 3 * 24 * 60 * 60 * 1000; // 3 天期限
+      const remainMs = deadlineMs - Date.now();
+
+      if (buyerHasProfile) {
+        dealBox.innerHTML = `
+          <div style="padding:10px; background:#f0f7f4; border:1px solid #648185; border-radius:8px; font-size:13px;">
+            <div style="font-weight:bold; color:#648185; margin-bottom:6px;">買家已完成收件資料填寫</div>
+            <button type="button" onclick="resendDealInfo(${p.id})" style="width:100%; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新傳送買/賣家資訊到 LINE</button>
+          </div>
+        `;
+      } else if (remainMs > 0) {
+        const d = Math.floor(remainMs / 86400000);
+        const h = Math.floor((remainMs % 86400000) / 3600000);
+        dealBox.innerHTML = `
+          <div style="padding:10px; background:#fdf9f0; border:1px solid #e6c687; border-radius:8px; font-size:13px;">
+            <div style="font-weight:bold; color:#8a6d3b; margin-bottom:4px;">等待買家填寫收件資料中（剩餘 ${d} 天 ${h} 小時）</div>
+            <div style="font-size:11px; color:#666; margin-bottom:8px;">買家填寫完畢後，系統將自動推播完整收件泡泡圖卡給您。</div>
+            <button type="button" onclick="remindBuyerFillProfile(${p.id}, '${escapeHtml(p.buyer_id)}', '${escapeHtml(p.title)}')" style="width:100%; padding:8px; background:#F39800; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">發送提醒給買家</button>
+          </div>
+        `;
+      } else {
+        dealBox.innerHTML = `
+          <div style="padding:10px; background:#fdf2f0; border:1px solid #d56c6c; border-radius:8px; font-size:13px;">
+            <div style="font-weight:bold; color:#d56c6c; margin-bottom:4px;">買家已逾期 3 天未填寫收件資料</div>
+            <div style="font-size:11px; color:#555; margin-bottom:8px;">您可選擇取消交易並重新上架此商品，或通報管理員查證並封鎖買方帳號。</div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" onclick="cancelAndRelistProduct(${p.id})" style="flex:1; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">取消交易並重上架</button>
+              <button type="button" onclick="reportAbandonment(${p.id}, '${escapeHtml(p.buyer_id)}')" style="flex:1; padding:8px; background:#d56c6c; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">通報惡意棄標</button>
+            </div>
+          </div>
+        `;
+      }
+      dealBox.style.display = 'block';
     }
 
     // 6. 管理員控制台
@@ -2164,7 +2216,7 @@
 
   async function toggleFav(e, pid) {
     e.stopPropagation();
-    if (!currentUserId) { alert('請先登入 LINE'); return; }
+    if (!await requireLogin('追蹤/收藏商品')) return;
     const s = String(pid);
     if (myFavorites.has(s)) {
       myFavorites.delete(s);
@@ -2225,7 +2277,7 @@
 
   /* 直接購買 / 競標出價 / 私人議價 / 接受成交 */
   async function handleBuyDirect() {
-    if (!currentUserId) return alert('請先登入 LINE');
+    if (!await requireLogin('購買商品')) return;
     if (!activeProductData) return;
     if (String(activeProductData.seller_id) === String(currentUserId)) return alert('不能購買自己刊登的商品喔！');
     const priceVal = Number(activeProductData.price);
@@ -2249,9 +2301,14 @@
     await openDetailModal(activeProductData.id);
     await loadProducts(currentPage);
   }
-
+  async function openPrivateBidModal() {
+    if (!await requireLogin('進行私人議價')) return;
+    if (!activeProductData) return;
+    if (String(activeProductData.seller_id) === String(currentUserId)) return alert('不能對自己刊登的商品議價喔！');
+    openModal('private-bid-modal');
+  }
   async function handleAuctionBidSubmit() {
-    if (!currentUserId) return alert('請先登入 LINE');
+    if (!await requireLogin('參與競標出價')) return;
     if (!activeProductData) return;
 
     const p = activeProductData;
@@ -2375,6 +2432,7 @@
 
   async function submitPrivateOffer(e) {
     e.preventDefault();
+    if (!await requireLogin('進行私人議價')) return;
     const amount = Number(document.getElementById('private-bid-amount').value);
     if (!amount || amount < 1) return alert('請輸入有效金額');
     const { error } = await supabaseClient.from('bids').insert({
@@ -2466,7 +2524,7 @@
   }
 
   async function postComment() {
-    if (!currentUserId) return alert('請先登入 LINE');
+    if (!await requireLogin('留言提問')) return;
     const inp = document.getElementById('c-input');
     const txt = inp.value.trim(); if (!txt) return;
     const { error } = await supabaseClient.from('comments').insert({
@@ -2634,8 +2692,15 @@
             document.getElementById('header-user-svg').style.display = 'none';
           }
           await supabaseClient.from('users').upsert({ line_id: currentUserId, display_name: currentUserName, picture_url: prof.pictureUrl });
-          const { data: me } = await supabaseClient.from('users').select('is_admin').eq('line_id', currentUserId).maybeSingle();
-          if (me?.is_admin) { isCurrentUserAdmin = true; document.getElementById('admin-menu-bar').style.display = 'block'; }
+          const { data: me } = await supabaseClient.from('users').select('is_admin, is_banned').eq('line_id', currentUserId).maybeSingle();
+          currentUserBanned = Boolean(me?.is_banned);
+          if (me?.is_admin) {
+            isCurrentUserAdmin = true;
+            const adminMenuItem = document.getElementById('admin-menu-item');
+            if (adminMenuItem) adminMenuItem.style.display = 'block';
+            const adminReportsBtn = document.getElementById('menu-admin-reports-btn');
+            if (adminReportsBtn) adminReportsBtn.style.display = 'block';
+          }
           const { data: favs } = await supabaseClient.from('favorites').select('product_id').eq('user_id', currentUserId);
           if (favs) myFavorites = new Set(favs.map(f => String(f.product_id)));
         } else {
@@ -2694,7 +2759,157 @@
     const fallbackText = `推薦給你「b2 親子市集」：\nhttps://liff.line.me/${MY_LIFF_ID}`;
     window.location.href = `https://line.me/R/msg/text/?${encodeURIComponent(fallbackText)}`;
   }
+  async function requireLogin(actionText = '使用此功能') {
+    if (!currentUserId) {
+      const goLogin = await b2Confirm(`請先登入 LINE 才能${actionText}。\n是否立即前往登入？`);
+      if (goLogin) {
+        if (typeof liff !== 'undefined' && !MY_LIFF_ID.startsWith('填入')) {
+          liff.login();
+        } else {
+          alert('尚未設定 LIFF ID，無法觸發登入');
+        }
+      }
+      return false;
+    }
+    if (currentUserBanned) {
+      alert('您的帳號因違反交易規範（惡意棄標）已被停權，如有疑問請聯繫 b2 親子市集官方帳號。');
+      return false;
+    }
+    return true;
+  }
+  // 賣家：催填提醒買家
+  async function remindBuyerFillProfile(productId, buyerId, title) {
+    if (!await requireLogin('發送提醒')) return;
+    await fetch(`${SUPABASE_URL}/functions/v1/notify-line`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+      },
+      body: JSON.stringify({
+        type: 'remind_buyer_profile',
+        product_id: productId,
+        title: title,
+        buyer_id: buyerId
+      })
+    });
+    alert('已發送 LINE 提醒通知給買家！');
+  }
+
+  // 賣家：逾期取消交易並重新上架
+  async function cancelAndRelistProduct(productId) {
+    if (!await b2Confirm('確定取消此筆交易並將商品重新上架？\n取消後原買家將失去得標資格。')) return;
+    const { error } = await supabaseClient
+      .from('products')
+      .update({
+        status: 'active',
+        buyer_id: null,
+        highest_bidder_id: null,
+        final_price: null,
+        sold_at: null
+      })
+      .eq('id', Number(productId));
+    if (error) return alert('操作失敗：' + error.message);
+    alert('已取消交易，商品已重新上架！');
+    await openDetailModal(productId);
+    await loadProducts(currentPage);
+  }
+
+  // 賣家：通報惡意棄標
+  async function reportAbandonment(productId, buyerId) {
+    if (!await b2Confirm('確定通報此買家惡意棄標？\n送出後管理員將進行查證與處理。')) return;
+    const { error } = await supabaseClient.from('reports').insert({
+      product_id: Number(productId),
+      reporter_id: String(currentUserId),
+      reported_user_id: String(buyerId),
+      reason: '逾期 3 天未填寫收件資訊（惡意棄標）',
+      status: 'pending'
+    });
+    if (error) return alert('通報失敗：' + error.message);
+    alert('已通報管理員！感謝您的回報，我們將儘速查證處理。');
+  }
+
+  // 管理員：開啟檢舉後台清單
+  async function openAdminReportsModal() {
+    if (!isCurrentUserAdmin) return alert('僅管理員可存取');
+    openModal('admin-reports-modal');
+    const listEl = document.getElementById('admin-reports-list');
+    listEl.innerHTML = '<div style="color:#666; font-size:13px;">載入中...</div>';
+
+    const { data, error } = await supabaseClient
+      .from('reports')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      listEl.innerHTML = `<div style="color:#d56c6c;">載入失敗：${escapeHtml(error.message)}</div>`;
+      return;
+    }
+    if (!data || data.length === 0) {
+      listEl.innerHTML = '<div style="color:#666; font-size:13px;">目前沒有檢舉或棄標通報。</div>';
+      return;
+    }
+
+    listEl.innerHTML = data.map(r => `
+      <div style="border:1px solid #ddd; border-radius:8px; padding:10px; background:#fff; font-size:12px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+          <strong>通報 #${r.id}（商品 ID: ${r.product_id ?? '-'}）</strong>
+          <span style="color:${r.status === 'pending' ? '#F39800' : '#648185'}; font-weight:bold;">
+            ${r.status === 'pending' ? '待處理' : (r.status === 'resolved' ? '已封鎖結案' : '已駁回')}
+          </span>
+        </div>
+        <div style="color:#555; margin-bottom:4px;">原因：${escapeHtml(r.reason || '')}</div>
+        <div style="color:#777; font-size:11px; margin-bottom:6px;">
+          通報賣家：${escapeHtml(r.reporter_id)}<br>
+          被通報買家：${escapeHtml(r.reported_user_id)}
+        </div>
+        ${r.status === 'pending' ? `
+          <div style="display:flex; gap:6px;">
+            <button type="button" onclick="handleAdminReport(${r.id}, '${escapeHtml(r.reported_user_id)}', 'ban')" style="flex:1; padding:6px; background:#d56c6c; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">查證屬實並封鎖買家</button>
+            <button type="button" onclick="handleAdminReport(${r.id}, '${escapeHtml(r.reported_user_id)}', 'dismiss')" style="flex:1; padding:6px; background:#eee; color:#333; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">駁回 / 結案</button>
+          </div>
+        ` : ''}
+      </div>
+    `).join('');
+  }
+
+  // 管理員：處理檢舉（封鎖或駁回）
+  async function handleAdminReport(reportId, reportedUserId, action) {
+    if (action === 'ban') {
+      if (!await b2Confirm(`確定封鎖買家 (${reportedUserId})？\n封鎖後該帳號將無法購買、出價、留言或刊登。`)) return;
+      const { error: banErr } = await supabaseClient
+        .from('users')
+        .update({ is_banned: true })
+        .eq('line_id', reportedUserId);
+      if (banErr) return alert('封鎖失敗：' + banErr.message);
+
+      await supabaseClient
+        .from('reports')
+        .update({ status: 'resolved' })
+        .eq('id', reportId);
+      alert('已封鎖該買家帳號並完成結案！');
+    } else {
+      await supabaseClient
+        .from('reports')
+        .update({ status: 'dismissed' })
+        .eq('id', reportId);
+      alert('已駁回此通報。');
+    }
+    openAdminReportsModal();
+  }
   main();
 </script>
+  <!-- 管理員檢舉處理後台 Modal -->
+  <div id="admin-reports-modal" class="modal" style="display:none;">
+    <div class="modal-content" style="max-width:480px; width:92%; max-height:82vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:#648185;">管理員後台｜檢舉與棄標處理</h3>
+        <button type="button" onclick="closeModal('admin-reports-modal')" style="background:none; border:none; font-size:20px; cursor:pointer;">×</button>
+      </div>
+      <div id="admin-reports-list" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="color:#666; font-size:13px;">載入中...</div>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
