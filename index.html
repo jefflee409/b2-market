@@ -2046,9 +2046,22 @@
       timerBox.style.display = 'flex';
       const updateTimer = () => {
         const diff = new Date(p.auction_end_at).getTime() - Date.now();
-        if (diff <= 0) { document.getElementById('d-auction-countdown').innerText = '已結標'; clearInterval(auctionTimerInterval); return; }
-        const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
-        document.getElementById('d-auction-countdown').innerText = `${d > 0 ? d + '天 ' : ''}${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        if (diff <= 0) {
+          document.getElementById('d-auction-countdown').innerText = '結標處理中...';
+          clearInterval(auctionTimerInterval);
+          fetch(`${SUPABASE_URL}/functions/v1/auction-auto-settle`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+            },
+            body: JSON.stringify({ product_id: p.id })
+          }).finally(() => {
+            openDetailModal(p.id);
+            loadProducts(currentPage);
+          });
+          return;
+        }
       };
       updateTimer();
       auctionTimerInterval = setInterval(updateTimer, 1000);
@@ -2190,21 +2203,19 @@
     if (!activeProductData) return;
     if (String(activeProductData.seller_id) === String(currentUserId)) return alert('不能購買自己刊登的商品喔！');
     const priceVal = Number(activeProductData.price);
-    const ok = await b2Confirm(`價格 NT$ ${priceVal.toLocaleString()}\n確定購買？`);
-    if (!ok) return;
+    if (!await b2Confirm(`價格 NT$ ${priceVal.toLocaleString()}\n確定購買？`)) return;
 
-    const { error } = await supabaseClient.from('products').update({
-      status: 'sold', buyer_id: String(currentUserId), final_price: priceVal,
-      sold_at: new Date().toISOString(), deal_status: 'pending_delivery'
-    }).eq('id', Number(activeProductData.id)).eq('status', 'active');
-    if (error) return alert('購買失敗：' + error.message);
+    const { data: res, error } = await supabaseClient.rpc('buy_product_direct', {
+      p_product_id: Number(activeProductData.id),
+      p_buyer_id: String(currentUserId)
+    });
+    if (error || !res?.ok) return alert('購買失敗：' + (res?.error || error?.message || '商品已售出'));
 
     sendLineDealNotification({
       type: 'deal_closed',
       product_id: activeProductData.id,
       title: activeProductData.title,
       price: priceVal,
-      image_url: activeProductData.image_url,
       seller_id: activeProductData.seller_id,
       buyer_id: currentUserId
     });
@@ -2216,21 +2227,116 @@
   async function handleAuctionBidSubmit() {
     if (!currentUserId) return alert('請先登入 LINE');
     if (!activeProductData) return;
+
+    const p = activeProductData;
+    if (String(p.seller_id) === String(currentUserId)) {
+      return alert('不能對自己刊登的商品出價喔！');
+    }
+    if (p.status === 'sold') {
+      return alert('此商品已售出或已結標！');
+    }
+
+    const nowMs = Date.now();
+    const endMs = p.auction_end_at ? new Date(p.auction_end_at).getTime() : 0;
+    if (endMs && nowMs >= endMs) {
+      return alert('此競標已結標，無法再出價！');
+    }
+
     const inp = document.getElementById('d-auction-bid-input');
     const amount = Number(inp.value);
-    const minBid = Number(activeProductData.price) + Number(activeProductData.bid_increment || 100);
-    if (!amount || amount < minBid) return alert(`出價不可低於 NT$ ${minBid.toLocaleString()}`);
-    if (!await b2Confirm(`確定出價 NT$ ${amount.toLocaleString()}？送出後無法收回。`)) return;
+    const currentPrice = Number(p.price || 0);
+    const increment = Number(p.bid_increment || 100);
+    const buyNowPrice = Number(p.buy_now_price || 0);
+    const minBid = currentPrice + increment;
 
-    const { error } = await supabaseClient.from('bids').insert({
-      product_id: Number(activeProductData.id), user_id: String(currentUserId),
-      bid_amount: amount, is_private: false
+    // 1. 判斷是否達到「直接購買價 (buy_now_price)」
+    const isBuyNow = buyNowPrice > 0 && amount >= buyNowPrice;
+    const finalBidAmount = isBuyNow ? buyNowPrice : amount;
+
+    if (!isBuyNow && (!amount || amount < minBid)) {
+      return alert(`出價不可低於 NT$ ${minBid.toLocaleString()}`);
+    }
+
+    const confirmMsg = isBuyNow
+      ? `您的出價已達直購價 NT$ ${buyNowPrice.toLocaleString()}！\n確定直接購買並立刻結標成交嗎？`
+      : `確定出價 NT$ ${finalBidAmount.toLocaleString()}？\n送出後無法收回價格。`;
+    if (!await b2Confirm(confirmMsg)) return;
+
+    // 2. 寫入 bids 出價紀錄
+    const { error: bidErr } = await supabaseClient.from('bids').insert({
+      product_id: Number(p.id),
+      user_id: String(currentUserId),
+      bid_amount: finalBidAmount,
+      is_private: false
     });
-    if (error) return alert('出價失敗：' + error.message);
-    await supabaseClient.from('products').update({ price: amount }).eq('id', Number(activeProductData.id));
+    if (bidErr) return alert('出價失敗：' + bidErr.message);
+
+    // 3. 情境 A：達即購價 → 直接成交結標
+    if (isBuyNow) {
+      const { error: buyErr } = await supabaseClient
+        .from('products')
+        .update({
+          status: 'sold',
+          price: buyNowPrice,
+          final_price: buyNowPrice,
+          buyer_id: String(currentUserId),
+          highest_bidder_id: String(currentUserId),
+          sold_at: new Date().toISOString(),
+          deal_status: 'pending_delivery'
+        })
+        .eq('id', Number(p.id))
+        .eq('status', 'active');
+
+      if (buyErr) return alert('結標更新失敗：' + buyErr.message);
+
+      sendLineDealNotification({
+        type: 'deal_closed',
+        product_id: p.id,
+        title: p.title,
+        price: buyNowPrice,
+        image_url: p.image_url,
+        seller_id: p.seller_id,
+        buyer_id: currentUserId
+      });
+
+      inp.value = '';
+      alert(`已達直購價 NT$ ${buyNowPrice.toLocaleString()}，恭喜成交！已通知賣家。`);
+      await openDetailModal(p.id);
+      await loadProducts(currentPage);
+      return;
+    }
+
+    // 4. 情境 B：一般競標出價 → 寫入 highest_bidder_id，並檢查「結標前 5 分鐘自動延長」
+    const updatePayload = {
+      price: finalBidAmount,
+      highest_bidder_id: String(currentUserId)
+    };
+
+    let extended = false;
+    if (endMs > 0) {
+      const remainingMs = endMs - Date.now();
+      const fiveMinsMs = 5 * 60 * 1000;
+      if (remainingMs > 0 && remainingMs <= fiveMinsMs) {
+        updatePayload.auction_end_at = new Date(endMs + fiveMinsMs).toISOString();
+        extended = true;
+      }
+    }
+
+    const { error: updErr } = await supabaseClient
+      .from('products')
+      .update(updatePayload)
+      .eq('id', Number(p.id))
+      .eq('status', 'active');
+
+    if (updErr) return alert('更新最高價失敗：' + updErr.message);
+
     inp.value = '';
-    alert(`出價成功！目前最高價 NT$ ${amount.toLocaleString()}`);
-    await openDetailModal(activeProductData.id);
+    alert(
+      extended
+        ? `出價成功！目前最高價 NT$ ${finalBidAmount.toLocaleString()}\n（結標前 5 分鐘內有人出價，已自動延長 5 分鐘）`
+        : `出價成功！目前最高價 NT$ ${finalBidAmount.toLocaleString()}`
+    );
+    await openDetailModal(p.id);
     await loadProducts(currentPage);
   }
 
@@ -2246,12 +2352,25 @@
     const amount = Number(document.getElementById('private-bid-amount').value);
     if (!amount || amount < 1) return alert('請輸入有效金額');
     const { error } = await supabaseClient.from('bids').insert({
-      product_id: Number(activeProductId), user_id: String(currentUserId),
-      bid_amount: amount, is_private: true
+      product_id: Number(activeProductId),
+      user_id: String(currentUserId),
+      bid_amount: amount,
+      is_private: true
     });
     if (error) return alert('議價失敗：' + error.message);
+
+    if (activeProductData && String(activeProductData.seller_id) !== String(currentUserId)) {
+      sendLineDealNotification({
+        type: 'private_offer',
+        product_id: activeProductId,
+        title: activeProductData.title,
+        price: amount,
+        seller_id: activeProductData.seller_id,
+        sender_name: currentUserName
+      });
+    }
     closeModal('private-bid-modal');
-    alert(`已送出私人議價 NT$ ${amount.toLocaleString()}`);
+    alert(`已送出私人議價 NT$ ${amount.toLocaleString()}，並通知賣家`);
     openDetailModal(activeProductId);
   }
 
@@ -2324,8 +2443,26 @@
     if (!currentUserId) return alert('請先登入 LINE');
     const inp = document.getElementById('c-input');
     const txt = inp.value.trim(); if (!txt) return;
-    await supabaseClient.from('comments').insert({ product_id: Number(activeProductId), user_id: currentUserId, user_name: currentUserName, content: txt });
-    inp.value = ''; loadComments(activeProductId);
+    const { error } = await supabaseClient.from('comments').insert({
+      product_id: Number(activeProductId),
+      user_id: currentUserId,
+      user_name: currentUserName,
+      content: txt
+    });
+    if (error) return alert('留言失敗：' + error.message);
+
+    if (activeProductData && String(activeProductData.seller_id) !== String(currentUserId)) {
+      sendLineDealNotification({
+        type: 'new_comment',
+        product_id: activeProductId,
+        title: activeProductData.title,
+        seller_id: activeProductData.seller_id,
+        sender_name: currentUserName,
+        content: txt
+      });
+    }
+    inp.value = '';
+    loadComments(activeProductId);
   }
 
   /* 社團分享預覽框 & 白底泡泡圖卡 */
