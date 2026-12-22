@@ -1844,19 +1844,17 @@
   }
 
   async function handleOpenPostModal() {
-    if (!currentUserId) {
-      alert("刊登商品需先登入 LINE 帳號！");
-      if (typeof liff !== 'undefined' && liff.isLoggedIn() === false) liff.login();
-      return;
-    }
+    if (!await requireLogin('刊登商品')) return;
+
+    // 賣家刊登只要有填寫聯絡用 LINE ID 即可，不強制先填姓名/電話/地址
     const { data: prof } = await supabaseClient
       .from('user_private_profiles')
-      .select('real_name, phone, contact_line_id')
+      .select('contact_line_id')
       .eq('line_id', currentUserId)
       .maybeSingle();
 
-    if (!prof || !prof.real_name || !prof.phone || !prof.contact_line_id) {
-      alert("刊登商品前，請先填寫基本資料！");
+    if (!prof || !prof.contact_line_id) {
+      alert("刊登商品前，請先填寫「LINE ID」作為聯繫方式！\n成交後，系統會將您的 LINE ID 提供給買家聯繫。");
       openModal('profile-modal');
       return;
     }
@@ -1900,24 +1898,33 @@
       const areas = Array.from(document.querySelectorAll('input[name="p-area"]:checked')).map(el => el.value).join(', ');
       const finalImages = imageUrls.length ? imageUrls : [`${SITE_BASE_URL}/product-image.png`];
 
-      const { error } = await supabaseClient.from('products').insert({
-        category: document.getElementById('p-category').value,
-        title: document.getElementById('p-title').value.trim(),
-        price: Number(document.getElementById('p-price').value),
-        condition: document.getElementById('p-condition').value,
-        delivery_methods: Array.from(document.querySelectorAll('input[name="p-delivery"]:checked')).map(el => el.value).join(', '),
-        trading_areas: areas,
-        description: finalDesc,
-        image_url: finalImages[0],
-        image_urls: finalImages,
-        seller_id: currentUserId,
-        status: 'active',
-        listing_type: listingType,
-        bid_increment: isAuction ? Number(document.getElementById('p-bid-increment').value) : 100,
-        auction_end_at: endAt,
-        buy_now_price: isAuction && document.getElementById('p-buy-now-price').value ? Number(document.getElementById('p-buy-now-price').value) : null
-      });
+      const { data: newProd, error } = await supabaseClient
+        .from('products')
+        .insert({
+          category: document.getElementById('p-category').value,
+          title: document.getElementById('p-title').value.trim(),
+          price: Number(document.getElementById('p-price').value),
+          condition: document.getElementById('p-condition').value,
+          delivery_methods: Array.from(document.querySelectorAll('input[name="p-delivery"]:checked')).map(el => el.value).join(', '),
+          trading_areas: areas,
+          description: finalDesc,
+          image_url: finalImages[0],
+          image_urls: finalImages,
+          seller_id: currentUserId,
+          status: 'active',
+          listing_type: listingType,
+          bid_increment: isAuction ? Number(document.getElementById('p-bid-increment').value) : 100,
+          auction_end_at: endAt,
+          buy_now_price: isAuction && document.getElementById('p-buy-now-price').value ? Number(document.getElementById('p-buy-now-price').value) : null
+        })
+        .select('id')
+        .single();
       if (error) throw error;
+
+      // 刊登成功後，自動將此商品加入賣家自己的追蹤清單
+      if (newProd?.id) {
+        await autoFollowProduct(newProd.id);
+      }
 
       document.getElementById('product-form').reset();
       closeModal('post-modal');
@@ -2215,10 +2222,12 @@
   }
 
   async function toggleFav(e, pid) {
-    e.stopPropagation();
+    event.stopPropagation();
     if (!await requireLogin('追蹤/收藏商品')) return;
     const s = String(pid);
     if (myFavorites.has(s)) {
+      const ok = await b2Confirm('確定要取消追蹤嗎？\n取消追蹤將會暫停此商品的訊息通知。');
+      if (!ok) return;
       myFavorites.delete(s);
       await supabaseClient.from('favorites').delete().eq('user_id', currentUserId).eq('product_id', Number(pid));
     } else {
@@ -2353,6 +2362,7 @@
       is_private: false
     });
     if (bidErr) return alert('出價失敗：' + bidErr.message);
+    await autoFollowProduct(p.id);
 
     // 3. 情境 A：達即購價 → 直接成交結標
     if (isBuyNow) {
@@ -2442,6 +2452,7 @@
       is_private: true
     });
     if (error) return alert('議價失敗：' + error.message);
+    await autoFollowProduct(activeProductId);
 
     if (activeProductData && String(activeProductData.seller_id) !== String(currentUserId)) {
       sendLineDealNotification({
@@ -2534,6 +2545,7 @@
       content: txt
     });
     if (error) return alert('留言失敗：' + error.message);
+    await autoFollowProduct(activeProductId);
 
     if (activeProductData && String(activeProductData.seller_id) !== String(currentUserId)) {
       sendLineDealNotification({
@@ -2896,6 +2908,21 @@
       alert('已駁回此通報。');
     }
     openAdminReportsModal();
+  }
+  // 自動將商品加入「我的追蹤」（已追蹤或未登入則略過，不會取消原本的追蹤）
+  async function autoFollowProduct(productId) {
+    if (!currentUserId || !productId) return;
+    const s = String(productId);
+    if (myFavorites.has(s)) return;
+    myFavorites.add(s);
+    await supabaseClient
+      .from('favorites')
+      .upsert(
+        { user_id: currentUserId, product_id: Number(productId) },
+        { onConflict: 'user_id,product_id' }
+      );
+    const favBtn = document.getElementById('d-fav-btn');
+    if (favBtn && String(activeProductId) === s) favBtn.classList.add('active');
   }
   main();
 </script>
