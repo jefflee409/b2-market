@@ -2043,34 +2043,46 @@
 
     // 3. 競標倒數計時
     const timerBox = document.getElementById('d-auction-timer-box');
+    const countdownEl = document.getElementById('d-auction-countdown');
     if (isAuction && !isSold && p.auction_end_at) {
       timerBox.style.display = 'flex';
-      const updateTimer = () => {
-        const diff = new Date(p.auction_end_at).getTime() - Date.now();
-        if (diff <= 0) {
-          document.getElementById('d-auction-countdown').innerText = '結標處理中...';
-          clearInterval(auctionTimerInterval);
-          fetch(`${SUPABASE_URL}/functions/v1/auction-auto-settle`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-            },
-            body: JSON.stringify({ product_id: p.id })
-          }).finally(() => {
-            openDetailModal(p.id);
-            loadProducts(currentPage);
-          });
-          return;
-        }
-      };
-      updateTimer();
-      auctionTimerInterval = setInterval(updateTimer, 1000);
-      const minNext = Number(p.price) + Number(p.bid_increment || 100);
+      const endMs = new Date(p.auction_end_at).getTime();
+
+      if (isNaN(endMs)) {
+        countdownEl.innerText = '時間格式錯誤';
+      } else {
+        const updateTimer = () => {
+          const diff = endMs - Date.now();
+          if (diff <= 0) {
+            countdownEl.innerText = '結標處理中...';
+            clearInterval(auctionTimerInterval);
+            fetch(`${SUPABASE_URL}/functions/v1/auction-auto-settle`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+              },
+              body: JSON.stringify({ product_id: p.id })
+            }).finally(() => {
+              openDetailModal(p.id);
+              loadProducts(currentPage);
+            });
+            return;
+          }
+          const d = Math.floor(diff / 86400000);
+          const h = Math.floor((diff % 86400000) / 3600000);
+          const m = Math.floor((diff % 3600000) / 60000);
+          const s = Math.floor((diff % 60000) / 1000);
+          countdownEl.innerText = `${d > 0 ? d + '天 ' : ''}${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        };
+        updateTimer();
+        auctionTimerInterval = setInterval(updateTimer, 1000);
+      }
+
       const bidInput = document.getElementById('d-auction-bid-input');
       if (bidInput) {
         bidInput.placeholder = p.buy_now_price
-          ? `出價金額，出價達 ${Number(p.buy_now_price).toLocaleString()} 時可直接購買`
+          ? `出價金額，達 ${Number(p.buy_now_price).toLocaleString()} 可直購`
           : '輸入出價金額';
       }
       document.getElementById('d-auction-hint').innerText = `本商品最低加價級距 NT$ ${Number(p.bid_increment || 100)}，下標前務必先閱讀`;
