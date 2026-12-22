@@ -1774,7 +1774,7 @@
       query = query.in('id', Array.from(myFavorites));
     } else if (currentFilterStatus === 'won') {
       if (!currentUserId) { container.innerHTML = '<div class="empty-msg">請先登入 LINE</div>'; return; }
-      query = query.eq('status', 'sold').eq('buyer_id', currentUserId);
+      query = query.eq('status', 'sold').or(`buyer_id.eq.${currentUserId},seller_id.eq.${currentUserId}`);
     } else if (currentFilterStatus === 'mine') {
       if (!currentUserId) { container.innerHTML = '<div class="empty-msg">請先登入 LINE</div>'; return; }
       query = query.eq('seller_id', currentUserId);
@@ -1993,10 +1993,10 @@
 
   function b2Confirm(message, okText = '確定', cancelText = '取消') {
     return new Promise((resolve) => {
-      const modal = document.getElementById('b2-confirm-modal'); // 若你的彈窗 ID 不同請對照替換
-      const msgEl = document.getElementById('b2-confirm-msg');
-      const okBtn = document.getElementById('b2-confirm-ok');
-      const cancelBtn = document.getElementById('b2-confirm-cancel');
+      const modal = document.getElementById('b2-confirm-modal');
+      const msgEl = document.getElementById('b2-confirm-text');
+      const okBtn = document.getElementById('b2-confirm-ok-btn');
+      const cancelBtn = document.getElementById('b2-confirm-cancel-btn');
 
       if (!modal || !msgEl || !okBtn || !cancelBtn) {
         return resolve(window.confirm(message));
@@ -3226,9 +3226,11 @@
         '稍後再說'
       );
       if (goNow) {
-        currentFilterStatus = 'won';
-        await loadProducts(1);
-      }
+        currentFilterStatus = 'sold';
+        const pill = document.getElementById('status-filter-pill');
+          if (pill) pill.innerText = '☰ 已成交';
+          await loadProducts(1);
+        }
     }
   }
 
