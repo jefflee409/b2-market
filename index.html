@@ -2116,7 +2116,8 @@
     }
     const isEnded = isSold || isAuctionNoBidEnded;
 
-    document.getElementById('d-bid-box').style.display = isEnded ? 'none' : 'block';
+    // 不要隱藏整個 d-bid-box，只隱藏倒數列與出價列即可
+    document.getElementById('d-bid-box').style.display = 'block';
     document.getElementById('d-fixed-btn-row').style.display = (isAuction || isEnded) ? 'none' : 'flex';
     document.getElementById('d-auction-bid-row').style.display = (isAuction && !isEnded) ? 'block' : 'none';
 
@@ -3309,7 +3310,14 @@
           </div>
           <div style="flex:1;">
             <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:4px;">每標加價（NT$）</label>
-            <input type="number" id="relist-bid-increment" min="1" required style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box;">
+            <div style="flex:1;">
+              <label style="display:block; font-size:12px; font-weight:bold; margin-bottom:4px;">最低加價級距</label>
+              <select id="relist-bid-increment" required style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box; background:#fff;">
+                <option value="50">NT$ 50</option>
+                <option value="100" selected>NT$ 100</option>
+                <option value="200">NT$ 200</option>
+              </select>
+            </div>
           </div>
         </div>
         <div style="margin-bottom:14px;">
