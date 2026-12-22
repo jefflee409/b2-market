@@ -2083,7 +2083,12 @@
     }
 
     const isAuctionEnded = p.listing_type === 'auction' && p.auction_end_at && (new Date(p.auction_end_at).getTime() <= Date.now());
-    const isSold = p.status === 'sold' || isAuctionEnded;
+    // 真正「已售出」必須同時滿足：status 為 sold 且有買家（buyer_id 不為空）
+    const isSold = p.status === 'sold' && Boolean(p.buyer_id);
+    // 流標（無人出價已結標）：競標類型 + 沒有買家 + 已超過結標時間（或 status 被後端改成 ended/expired）
+    const isAuctionNoBidEnded = p.listing_type === 'auction'
+      && !p.buyer_id
+      && (p.status === 'ended' || p.status === 'expired' || (p.auction_end_at && new Date(p.auction_end_at).getTime() <= Date.now()));
     const isAuction = p.listing_type === 'auction';
     const isSeller = currentUserId && String(p.seller_id) === String(currentUserId);
     const isBuyer = currentUserId && String(p.buyer_id) === String(currentUserId);
@@ -2095,7 +2100,20 @@
 
     // 更新價格與狀態（只要這行有跑到，NT$ 0 就會變回 NT$ 222）
     document.getElementById('d-price').innerText = `NT$ ${Number(isSold && p.final_price ? p.final_price : p.price).toLocaleString()}`;
-    document.getElementById('d-sold-badge').style.display = isSold ? 'inline-block' : 'none';
+    const statusBadgeEl = document.getElementById('d-sold-badge');
+    if (statusBadgeEl) {
+      if (isSold) {
+        statusBadgeEl.innerText = '已售出';
+        statusBadgeEl.style.background = '#d56c6c';
+        statusBadgeEl.style.display = 'inline-block';
+      } else if (isAuctionNoBidEnded) {
+        statusBadgeEl.innerText = '已結標';
+        statusBadgeEl.style.background = '#8e9496';
+        statusBadgeEl.style.display = 'inline-block';
+      } else {
+        statusBadgeEl.style.display = 'none';
+      }
+    }
     document.getElementById('d-bid-box').style.display = isSold ? 'none' : 'block';
     document.getElementById('d-fixed-btn-row').style.display = isAuction ? 'none' : 'flex';
     document.getElementById('d-auction-bid-row').style.display = isAuction ? 'block' : 'none';
@@ -2191,9 +2209,8 @@
       soldBox.style.display = 'none';
     }
     // 流標（無人下標已結標）且為賣家本人：顯示 7 天內重新上架操作區
-    const isAuctionNoBidEnded = p.listing_type === 'auction' && !isSold && p.auction_end_at && new Date(p.auction_end_at).getTime() <= Date.now();
     if (isAuctionNoBidEnded && isSeller && soldBox) {
-      const endMs = new Date(p.auction_end_at).getTime();
+      const endMs = p.auction_end_at ? new Date(p.auction_end_at).getTime() : Date.now();
       const relistDeadlineMs = endMs + 7 * 24 * 60 * 60 * 1000;
       const remainMs = relistDeadlineMs - Date.now();
 
@@ -2204,15 +2221,19 @@
           <div style="padding:10px; background:#fdf9f0; border:1px solid #e6c687; border-radius:8px; font-size:13px;">
             <div style="font-weight:bold; color:#8a6d3b; margin-bottom:4px;">商品已結標（無人出價）</div>
             <div style="font-size:11px; color:#666; margin-bottom:8px;">
-              您可於 <strong>${d} 天 ${h} 小時內</strong>重新上架；超過 7 天未處理系統將自動下架該商品。
+              您可於 <strong>${d} 天 ${h} 小時內</strong>重新上架；超過 7 天未處理系統將自動下架。
             </div>
-            <button type="button" onclick="openRelistModal(${p.id}, ${p.buy_now_price || 'null'})" style="width:100%; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新上架（設定下次結標時間與直購價）</button>
+            <div style="display:flex; gap:8px;">
+              <button type="button" onclick="openRelistModal(${p.id}, ${p.buy_now_price || 'null'})" style="flex:1; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新上架</button>
+              <button type="button" onclick="deleteProduct(${p.id})" style="flex:1; padding:8px; background:#d56c6c; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">刪除商品</button>
+            </div>
           </div>
         `;
       } else {
         soldBox.innerHTML = `
           <div style="padding:10px; background:#f5f5f5; border:1px solid #ccc; border-radius:8px; font-size:13px; color:#666;">
-            <strong>此商品已超過 7 天未重新上架，已自動下架。</strong>
+            <div style="margin-bottom:8px;"><strong>此商品已超過 7 天未重新上架，已自動下架。</strong></div>
+            <button type="button" onclick="deleteProduct(${p.id})" style="width:100%; padding:8px; background:#d56c6c; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">刪除商品</button>
           </div>
         `;
       }
@@ -2295,7 +2316,7 @@
     }
 
     // 7. 分享按鈕（左：分享到社團、右：分享給好友）
-    const canDelete = isSeller && !isSold;
+    const canDelete = isSeller && (!isSold || isAuctionNoBidEnded);
     document.getElementById('d-action-row').innerHTML = `
       <button class="share-btn" style="background:#3b5998;" onclick="copyShareToGroupFormat(activeProductData)">分享到社團</button>
       <button class="share-btn" style="background:#44ad58;" onclick="shareProductFlexCard(activeProductData)">分享給好友</button>
