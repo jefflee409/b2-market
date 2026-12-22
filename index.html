@@ -1105,9 +1105,9 @@
           此資料僅於成交後提供給交易雙方聯繫使用，不對外公開。
         </div>
         <form onsubmit="handleSaveProfile(event)">
-          <div class="form-group"><label>真實姓名 / 收件人（必填）</label><input type="text" id="prof-name" required></div>
-          <div class="form-group"><label>聯絡電話（必填，09開頭共10碼）</label><input type="tel" id="prof-phone" pattern="09[0-9]{8}" maxlength="10" inputmode="numeric" required></div>
-          <div class="form-group"><label>LINE ID（注意大小寫，必填）</label><input type="text" id="prof-line-id" required></div>
+          <div class="form-group"><label>收件人（必填）</label><input type="text" id="prof-name" required></div>
+          <div class="form-group"><label>聯絡電話（09開頭共10碼）</label><input type="tel" id="prof-phone" pattern="09[0-9]{8}" maxlength="10" inputmode="numeric" required></div>
+          <div class="form-group"><label>LINE ID（注意大小寫）</label><input type="text" id="prof-line-id" required></div>
           <div class="form-group"><label>郵遞區號（3碼）</label><input type="text" id="prof-postal-code" placeholder="例如：104" maxlength="3" inputmode="numeric" oninput="autoFillZipDistrict(this.value)"></div>
           <div class="form-group"><label>縣市區域</label><input type="text" id="prof-city-district" placeholder="例如：台北市中山區"></div>
           <div class="form-group"><label>剩餘詳細地址（路段門牌樓層）</label><input type="text" id="prof-address" placeholder="例如：南京東路一段1號3樓"></div>
@@ -2173,7 +2173,9 @@
     // 4. 撈取所有出價 / 私人議價紀錄
     const { data: bids } = await supabaseClient.from('bids').select('*').eq('product_id', Number(id)).order('bid_amount', { ascending: false });
     const visibleBids = (bids || []).filter(b => !b.is_private || isSeller || String(b.user_id) === String(currentUserId));
-    document.getElementById('d-bid-count').innerText = `目前有 ${bids?.length || 0} 筆出價 / 議價`;
+    document.getElementById('d-bid-count').innerText = isAuction
+      ? `目前有 ${bids?.length || 0} 筆出價`
+      : `目前已有 ${bids?.length || 0} 人私人議價`;
     const histEl = document.getElementById('d-bid-history');
     if (visibleBids.length) {
       histEl.style.display = 'block';
@@ -2728,7 +2730,7 @@
         }
         if (liff.isApiAvailable('shareTargetPicker')) {
           const res = await liff.shareTargetPicker([flexMessage]);
-          if (res) alert('(已成功分享)');
+          if (res) alert('已成功分享');
           return;
         }
       }
@@ -2840,6 +2842,8 @@
 
   /* ================= 9. 初始化 ================= */
   async function main() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const pendingOpenProductId = urlParams.get('p') || urlParams.get('id');
     initTradingAreasCheckboxes();
     handlePostCategoryChange();
 
@@ -2880,6 +2884,9 @@
     document.getElementById('app').style.display = 'block';
     if (currentUserId) {
       await checkPendingDealsOnLoad();
+    }
+    if (pendingOpenProductId) {
+      await openDetailModal(Number(pendingOpenProductId));
     }
   }
   function togglePromoQrCode() {
@@ -3082,16 +3089,36 @@
   }
   // 自己點頭像：全部選填
   async function openProfileModal(mode = 'optional') {
-    if (!await requireLogin('查看基本資料')) return;
-    profileModalMode = mode;
+  if (!await requireLogin('查看基本資料')) return;
+  profileModalMode = mode;
 
-    // 若有標題提示元素可順便動態提醒
-    const saveBtn = document.querySelector('#profile-modal button[type="submit"]');
-    if (saveBtn) {
-      saveBtn.innerText = (mode === 'buyer_deal') ? '確認送出（取得賣家聯絡方式）' : '儲存基本資料';
-    }
-    openModal('profile-modal');
+  // 先撈取使用者已填過的基本資料並自動帶入欄位
+  const { data: prof } = await supabaseClient
+    .from('user_private_profiles')
+    .select('real_name, phone, contact_line_id, postal_code, address')
+    .eq('line_id', currentUserId)
+    .maybeSingle();
+
+  const nameEl = document.getElementById('prof-name');
+  const phoneEl = document.getElementById('prof-phone');
+  const lineEl = document.getElementById('prof-line-id');
+  const postalEl = document.getElementById('prof-postal-code');
+  const cityEl = document.getElementById('prof-city-district');
+  const addrEl = document.getElementById('prof-address');
+
+  if (nameEl) nameEl.value = prof?.real_name || '';
+  if (phoneEl) phoneEl.value = prof?.phone || '';
+  if (lineEl) lineEl.value = prof?.contact_line_id || '';
+  if (postalEl) postalEl.value = prof?.postal_code || '';
+  if (cityEl) cityEl.value = '';
+  if (addrEl) addrEl.value = prof?.address || '';
+
+  const saveBtn = document.querySelector('#profile-modal button[type="submit"]');
+  if (saveBtn) {
+    saveBtn.innerText = (mode === 'buyer_deal') ? '確認送出（取得賣家聯絡方式）' : '儲存基本資料';
   }
+  openModal('profile-modal');
+}
   async function saveSellerQuickLineId(productId) {
     const val = (document.getElementById('d-seller-quick-line-id')?.value || '').trim();
     if (!val) return alert('請輸入要提供給買方的 LINE ID');
