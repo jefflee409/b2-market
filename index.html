@@ -2303,7 +2303,7 @@
       const soldMs = p.sold_at ? new Date(p.sold_at).getTime() : Date.now();
       const deadlineMs = soldMs + 3 * 24 * 60 * 60 * 1000; // 3 天期限
       const remainMs = deadlineMs - Date.now();
-      // 先撈出賣家自己目前填寫的 contact_line_id
+      
       // 先撈出賣家自己目前填寫的 real_name 與 contact_line_id
       const { data: myProf } = await supabaseClient
         .from('user_private_profiles')
@@ -2311,21 +2311,20 @@
         .eq('line_id', currentUserId)
         .maybeSingle();
 
-      const sellerLineSaved = Boolean(myProf?.contact_line_id && myProf?.real_name);
+      // 只有「這筆商品賣家確實按過確認」才算完成，避免自動帶入舊資料時提早顯示重新傳送按鈕
+      const sellerConfirmedThisDeal = localStorage.getItem(`b2_seller_confirmed_${p.id}_${currentUserId}`) === '1';
 
       const sellerLineBoxHtml = `
         <div style="margin-bottom:10px; padding:12px; background:#fff; border:1px solid #e4ccc1; border-radius:8px;">
           <div style="font-size:12px; font-weight:bold; color:#4a4542; margin-bottom:4px;">姓名</div>
           <input type="text" id="d-seller-quick-name" value="${escapeHtml(myProf?.real_name || '')}" placeholder="輸入您的真實姓名" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:13px; box-sizing:border-box; margin-bottom:8px;">
           <div style="font-size:12px; font-weight:bold; color:#4a4542; margin-bottom:4px;">LINE ID</div>
-          <div style="display:flex; gap:6px;">
-            <input type="text" id="d-seller-quick-line-id" value="${escapeHtml(myProf?.contact_line_id || '')}" placeholder="輸入您的 LINE ID" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:13px;">
-            <button type="button" onclick="saveSellerQuickLineId(${p.id})" style="padding:8px 16px; background:#edafb8; color:#4a4542; border:none; border-radius:6px; font-size:13px; font-weight:800; cursor:pointer;">確認</button>
-          </div>
+          <input type="text" id="d-seller-quick-line-id" value="${escapeHtml(myProf?.contact_line_id || '')}" placeholder="輸入您的 LINE ID" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:13px; box-sizing:border-box; margin-bottom:10px;">
+          <button type="button" onclick="saveSellerQuickLineId(${p.id})" style="width:100%; padding:9px; background:#edafb8; color:#4a4542; border:none; border-radius:6px; font-size:14px; font-weight:800; cursor:pointer;">確認</button>
         </div>
       `;
 
-      const resendBtnHtml = (buyerHasProfile && sellerLineSaved)
+      const resendBtnHtml = (buyerHasProfile && sellerConfirmedThisDeal)
         ? `<button type="button" onclick="resendDealInfo(${p.id})" style="width:100%; padding:9px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新傳送買/賣家資訊到 LINE</button>`
         : '';
 
@@ -3264,7 +3263,13 @@
         '稍後再說'
       );
       if (goNow) {
-        selectFilterStatus('pending', '待完成');
+        currentFilterStatus = 'pending';
+        const pill = document.getElementById('status-filter-pill');
+        if (pill) {
+          pill.innerText = '☰ 待完成';
+          pill.classList.add('pill-pink-active');
+        }
+        await loadProducts(1);
         await openDetailModal(firstPendingId);
       }
     }
