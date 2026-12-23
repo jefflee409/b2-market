@@ -828,6 +828,13 @@
       border-radius: 4px;
       margin-left: 4px;
     }
+    /* 左上分類膠囊：選定特定分類（尤其「待完成」）時顯示粉紅底 */
+    #status-filter-pill.pill-pink-active {
+      background: #d56c6c !important;
+      color: #ffffff !important;
+      border-color: #d56c6c !important;
+      font-weight: 800;
+    }
   </style>
 </head>
 <body>
@@ -1090,6 +1097,7 @@
           <div id="filter-opt-sold" class="drawer-item" onclick="selectFilterStatus('sold', '已售出')"><span>已售出</span><span class="filter-check"></span></div>
           <div id="filter-opt-fav" class="drawer-item" onclick="selectFilterStatus('fav', '我的收藏')"><span>我的收藏</span><span class="filter-check"></span></div>
           <div id="filter-opt-won" class="drawer-item" onclick="selectFilterStatus('won', '我的得標')"><span>我的得標</span><span class="filter-check"></span></div>
+          <div class="drawer-item" id="filter-opt-pending" onclick="selectFilterStatus('pending', '待完成')"><span>待完成</span><span class="filter-check"></span>
         </div>
       </div>
     </div>
@@ -1737,14 +1745,21 @@
     loadProducts(1);
   }
   function selectFilterStatus(status, label) {
-    currentFilterStatus = status;
-    document.getElementById('status-filter-pill').innerText = `☰ ${label}`;
-    document.querySelectorAll('#status-filter-modal .drawer-item').forEach(el => { el.classList.remove('selected'); el.querySelector('.filter-check').innerText = ''; });
-    const sel = document.getElementById(`filter-opt-${status}`);
-    if (sel) { sel.classList.add('selected'); sel.querySelector('.filter-check').innerText = '✓'; }
-    closeModal('status-filter-modal');
-    loadProducts(1);
-  }
+  currentFilterStatus = status;
+  const pill = document.getElementById('status-filter-pill');
+  pill.innerText = `☰ ${label}`;
+  // 只要不是預設的「全部商品」，或指定「待完成」，就切換成粉紅底
+  pill.classList.toggle('pill-pink-active', status === 'pending' || status !== 'all');
+
+  document.querySelectorAll('#status-filter-modal .drawer-item').forEach(el => {
+    el.classList.remove('selected');
+    el.querySelector('.filter-check').innerText = '';
+  });
+  const sel = document.getElementById(`filter-opt-${status}`);
+  if (sel) { sel.classList.add('selected'); sel.querySelector('.filter-check').innerText = '✓'; }
+  closeModal('status-filter-modal');
+  loadProducts(1);
+}
 
   function formatShortTimeLeft(endAtStr) {
     if (!endAtStr) return '';
@@ -1784,7 +1799,12 @@
       query = query.neq('status', 'sold');
     } else if (currentFilterStatus === 'sold') {
       query = query.eq('status', 'sold');
+    } else if (currentFilterStatus === 'pending') {
+      if (!currentUserId) { container.innerHTML = '<div class="empty-msg">請先登入 LINE</div>'; return; }
+      if (!pendingDealProductIds.size) { container.innerHTML = '<div class="empty-msg">目前沒有待完成的交易</div>'; return; }
+      query = query.in('id', Array.from(pendingDealProductIds).map(Number));
     }
+
     if (currentSellerFilterId) {
       query = query.eq('seller_id', currentSellerFilterId);
     }
@@ -2284,40 +2304,46 @@
       const deadlineMs = soldMs + 3 * 24 * 60 * 60 * 1000; // 3 天期限
       const remainMs = deadlineMs - Date.now();
       // 先撈出賣家自己目前填寫的 contact_line_id
+      // 先撈出賣家自己目前填寫的 real_name 與 contact_line_id
       const { data: myProf } = await supabaseClient
         .from('user_private_profiles')
-        .select('contact_line_id')
+        .select('real_name, contact_line_id')
         .eq('line_id', currentUserId)
         .maybeSingle();
 
+      const sellerLineSaved = Boolean(myProf?.contact_line_id && myProf?.real_name);
+
       const sellerLineBoxHtml = `
-        <div style="margin-bottom:10px; padding:10px; background:#fff; border:1px solid #648185; border-radius:8px;">
-          <div style="font-size:12px; font-weight:bold; color:#648185; margin-bottom:6px;">要提供給買方的 LINE ID</div>
+        <div style="margin-bottom:10px; padding:12px; background:#fff; border:1px solid #e4ccc1; border-radius:8px;">
+          <div style="font-size:12px; font-weight:bold; color:#4a4542; margin-bottom:4px;">姓名</div>
+          <input type="text" id="d-seller-quick-name" value="${escapeHtml(myProf?.real_name || '')}" placeholder="輸入您的真實姓名" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:13px; box-sizing:border-box; margin-bottom:8px;">
+          <div style="font-size:12px; font-weight:bold; color:#4a4542; margin-bottom:4px;">LINE ID</div>
           <div style="display:flex; gap:6px;">
-            <input type="text" id="d-seller-quick-line-id" value="${escapeHtml(myProf?.contact_line_id || '')}" placeholder="輸入您的 LINE ID" style="flex:1; padding:7px; border:1px solid #ccc; border-radius:6px; font-size:13px;">
-            <button type="button" onclick="saveSellerQuickLineId(${p.id})" style="padding:7px 14px; background:#648185; color:#fff; border:none; border-radius:6px; font-size:13px; font-weight:bold; cursor:pointer;">確認</button>
+            <input type="text" id="d-seller-quick-line-id" value="${escapeHtml(myProf?.contact_line_id || '')}" placeholder="輸入您的 LINE ID" style="flex:1; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:13px;">
+            <button type="button" onclick="saveSellerQuickLineId(${p.id})" style="padding:8px 16px; background:#edafb8; color:#4a4542; border:none; border-radius:6px; font-size:13px; font-weight:800; cursor:pointer;">確認</button>
           </div>
         </div>
       `;
+
+      const resendBtnHtml = (buyerHasProfile && sellerLineSaved)
+        ? `<button type="button" onclick="resendDealInfo(${p.id})" style="width:100%; padding:9px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新傳送買/賣家資訊到 LINE</button>`
+        : '';
+
       if (buyerHasProfile) {
-        dealBox.innerHTML = `
-          ${sellerLineBoxHtml}
-          <div style="padding:10px; background:#f0f7f4; border:1px solid #648185; border-radius:8px; font-size:13px;">
-            <div style="font-weight:bold; color:#648185; margin-bottom:6px;">買家已完成收件資料填寫</div>
-            <button type="button" onclick="resendDealInfo(${p.id})" style="width:100%; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新傳送買/賣家資訊到 LINE</button>
-          </div>
-        `;
+        dealBox.innerHTML = `${sellerLineBoxHtml}${resendBtnHtml}`;
       } else if (remainMs > 0) {
         const d = Math.floor(remainMs / 86400000);
         const h = Math.floor((remainMs % 86400000) / 3600000);
         dealBox.innerHTML = `
+          ${sellerLineBoxHtml}
           <div style="padding:10px; background:#fdf9f0; border:1px solid #e6c687; border-radius:8px; font-size:13px;">
-            <div style="font-weight:bold; color:#8a6d3b; margin-bottom:4px;">等待買家填寫收件資料中（剩餘 ${d} 天 ${h} 小時）</div>
-            <div style="font-size:11px; color:#666; margin-bottom:8px;">買家填寫完畢後，系統將自動推播完整收件資訊給您。</div>
+            <div style="font-weight:bold; color:#8a6d3b;">等待買家填寫收件資料中（剩餘 ${d} 天 ${h} 小時）</div>
+            <div style="font-size:11px; color:#666; margin-top:4px;">系統每日將自動提醒買家，填畢後立即推播給您。</div>
           </div>
         `;
       } else {
         dealBox.innerHTML = `
+          ${sellerLineBoxHtml}
           <div style="padding:10px; background:#fdf2f0; border:1px solid #d56c6c; border-radius:8px; font-size:13px;">
             <div style="font-weight:bold; color:#d56c6c; margin-bottom:4px;">買家已逾期 3 天未填寫收件資料</div>
             <div style="font-size:11px; color:#555; margin-bottom:8px;">您可選擇取消交易並重新上架此商品，或通報管理員查證並封鎖買方帳號。</div>
@@ -3175,17 +3201,25 @@
       .upsert({ line_id: currentUserId, contact_line_id: trimmed }, { onConflict: 'line_id' });
   }
   async function saveSellerQuickLineId(productId) {
+    const realName = (document.getElementById('d-seller-quick-name')?.value || '').trim();
     const val = (document.getElementById('d-seller-quick-line-id')?.value || '').trim();
-    if (!val) return alert('請輸入要提供給買方的 LINE ID');
+    if (!realName || !val) return alert('請填寫姓名與 LINE ID');
 
     const { error } = await supabaseClient
       .from('user_private_profiles')
-      .upsert({ line_id: currentUserId, contact_line_id: val, updated_at: new Date().toISOString() }, { onConflict: 'line_id' });
+      .upsert({
+        line_id: currentUserId,
+        real_name: realName,
+        contact_line_id: val,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'line_id' });
     if (error) return alert('儲存失敗：' + error.message);
 
-    alert('已更新 LINE ID！成交後將提供此 ID 給買方聯繫。');
+    localStorage.setItem(`b2_seller_confirmed_${productId}_${currentUserId}`, '1');
+    pendingDealProductIds.delete(String(productId));
+
+    alert('已更新聯絡資訊！');
     if (activeProductData && activeProductData.status === 'sold' && activeProductData.buyer_id) {
-      // 若買家已成交，順便重新推播最新聯絡資訊
       await sendLineDealNotification({
         type: 'deal_closed',
         product_id: activeProductData.id,
@@ -3195,6 +3229,9 @@
         buyer_id: activeProductData.buyer_id
       });
     }
+    // 重新渲染詳情頁，讓下方的「重新傳送買/賣家資訊到 LINE」按鈕立刻顯示出來
+    await openDetailModal(productId);
+    await loadProducts(currentPage);
   }
   // 檢查目前登入者是否有「尚未完成資料填寫」的成交商品
   async function checkPendingDealsOnLoad() {
@@ -3220,17 +3257,16 @@
     }
 
     if (pendingDealProductIds.size > 0) {
+      const firstPendingId = Number(Array.from(pendingDealProductIds)[0]);
       const goNow = await b2Confirm(
-        `【您有 ${pendingDealProductIds.size} 則交易尚未完成】<br><br>請前往個人已成交頁面完成資料確認，以利雙方聯繫。<br><span style="font-size:12px;color:#8a6d3b;">⚠️ 提醒：成交後 3 天內未完成，對方有權取消交易並影響使用權益。</span>`,
+        `【您有 ${pendingDealProductIds.size} 則交易尚未完成】<br><br>請前往待完成頁面完成資料確認，以利雙方聯繫。<br><span style="font-size:12px;color:#8a6d3b;">⚠️ 提醒：成交後 3 天內未完成，對方有權取消交易並影響使用權益。</span>`,
         '立即完成',
         '稍後再說'
       );
       if (goNow) {
-        currentFilterStatus = 'sold';
-        const pill = document.getElementById('status-filter-pill');
-          if (pill) pill.innerText = '☰ 已成交';
-          await loadProducts(1);
-        }
+        selectFilterStatus('pending', '待完成');
+        await openDetailModal(firstPendingId);
+      }
     }
   }
 
