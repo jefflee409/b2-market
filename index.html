@@ -2390,7 +2390,7 @@
             <div style="font-weight:bold; color:#d56c6c; margin-bottom:4px;">買家已逾期 3 天未填寫交易資訊</div>
             <div style="font-size:11px; color:#555; margin-bottom:8px;">您可檢舉買家惡意棄標，並將商品重新上架。</div>
             <div style="display:flex; gap:8px;">
-              <button type="button" onclick="handleSellerRelistClick(${p.id}, '${escapeHtml(p.buyer_id)}')" style="flex:1; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">重 po</button>
+              <button type="button" onclick="handleSellerRelistClick(${p.id}, '${escapeHtml(p.buyer_id)}')" style="flex:1; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">重新po商品</button>
               <button type="button" ${alreadyReported ? 'disabled' : `onclick="handleSellerReportClick(${p.id}, '${escapeHtml(p.buyer_id)}')"`} style="flex:1; padding:8px; background:${alreadyReported ? '#f5d5d0' : '#d56c6c'}; color:${alreadyReported ? '#b07b7b' : '#fff'}; border:${alreadyReported ? '1px solid #e4b5b0' : 'none'}; border-radius:6px; font-size:12px; font-weight:bold; cursor:${alreadyReported ? 'not-allowed' : 'pointer'};">${alreadyReported ? '已檢舉' : '檢舉'}</button>
             </div>
           </div>
@@ -3137,7 +3137,7 @@
       status: 'pending'
     });
     if (error) return alert('檢舉失敗：' + error.message);
-    
+
     const { data: admins } = await supabaseClient
       .from('users')
       .select('line_id')
