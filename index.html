@@ -2391,7 +2391,7 @@
             <div style="font-size:11px; color:#555; margin-bottom:8px;">您可檢舉買家惡意棄標，並將商品重新上架。</div>
             <div style="display:flex; gap:8px;">
               <button type="button" onclick="handleSellerRelistClick(${p.id}, '${escapeHtml(p.buyer_id)}')" style="flex:1; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">重 po</button>
-              <button type="button" ${alreadyReported ? 'disabled' : `onclick="handleSellerReportClick(${p.id}, '${escapeHtml(p.buyer_id)}')"`} style="flex:1; padding:8px; background:${alreadyReported ? '#ccc' : '#d56c6c'}; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:${alreadyReported ? 'not-allowed' : 'pointer'};">${alreadyReported ? '已經檢舉' : '檢舉'}</button>
+              <button type="button" ${alreadyReported ? 'disabled' : `onclick="handleSellerReportClick(${p.id}, '${escapeHtml(p.buyer_id)}')"`} style="flex:1; padding:8px; background:${alreadyReported ? '#f5d5d0' : '#d56c6c'}; color:${alreadyReported ? '#b07b7b' : '#fff'}; border:${alreadyReported ? '1px solid #e4b5b0' : 'none'}; border-radius:6px; font-size:12px; font-weight:bold; cursor:${alreadyReported ? 'not-allowed' : 'pointer'};">${alreadyReported ? '已檢舉' : '檢舉'}</button>
             </div>
           </div>
         `;
@@ -2524,10 +2524,12 @@
     await openDetailModal(activeProductData.id);
     await loadProducts(currentPage);
   }
-  async function openPrivateBidModal() {
+  async function handlePrivateOffer() {
     if (!await requireLogin('進行私人議價')) return;
-    if (!activeProductData) return;
-    if (String(activeProductData.seller_id) === String(currentUserId)) return alert('不能對自己刊登的商品議價喔！');
+    if (activeProductData && String(activeProductData.seller_id) === String(currentUserId)) {
+      return alert('不能對自己的商品議價喔！');
+    }
+    document.getElementById('private-bid-amount').value = '';
     openModal('private-bid-modal');
   }
   async function handleAuctionBidSubmit() {
@@ -3107,16 +3109,16 @@
     const alreadyReported = localStorage.getItem(`b2_reported_${productId}_${currentUserId}`) === '1';
     if (!alreadyReported) {
       const goReport = await b2Confirm(
-        '在重新上架前，是否要先檢舉買家惡意棄標？\n（重 po 後將無法再次回到此交易頁面）',
+        '在重新上架前，是否要先檢舉買家惡意棄標？\n（重新po商品後將無法再次回到此交易頁面）',
         '先檢舉對方',
-        '直接重 po'
+        '直接重新po商品'
       );
       if (goReport) {
         await handleSellerReportClick(productId, buyerId);
         return;
       }
     } else {
-      if (!await b2Confirm('確定要將此商品重新上架？\n重 po 後將無法再次回到此交易頁面。')) return;
+      if (!await b2Confirm('確定要將此商品重新上架？\n重新po商品後將無法再次回到此交易頁面。')) return;
     }
     await cancelAndRelistProduct(productId);
   }
@@ -3135,9 +3137,27 @@
       status: 'pending'
     });
     if (error) return alert('檢舉失敗：' + error.message);
+    
+    const { data: admins } = await supabaseClient
+      .from('users')
+      .select('line_id')
+      .eq('is_admin', true);
+
+    if (admins?.length) {
+      await Promise.all(admins.map(a =>
+        sendLineDealNotification({
+          type: 'admin_report',
+          product_id: productId,
+          reporter_id: currentUserId,
+          reported_user_id: buyerId,
+          admin_id: a.line_id,
+          reason: '逾期 3 天未填寫交易與交付資訊（惡意棄標）'
+        })
+      ));
+    }
 
     localStorage.setItem(`b2_reported_${productId}_${currentUserId}`, '1');
-    alert('已經檢舉，管理員將儘速處理。您現在可以點擊「重 po」將商品重新上架。');
+    alert('已經檢舉，管理員將儘速處理。您現在可以點擊「重新po商品」將商品重新上架。');
     await openDetailModal(productId);
   }
   // 管理員：開啟檢舉後台清單
@@ -3359,7 +3379,7 @@
         buyer_id: currentUserId,
         delivery_info: dealDeliveryInfo
       });
-      
+
       localStorage.setItem(`b2_buyer_confirmed_${activeProductData.id}_${currentUserId}`, '1');
       pendingDealProductIds.delete(String(activeProductData.id));
 
