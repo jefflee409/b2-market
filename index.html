@@ -1106,19 +1106,24 @@
     <div id="profile-modal" class="modal">
       <div class="modal-content">
         <div class="modal-header">
-          <h3>基本資料</h3>
+          <h3>個人基本資料</h3>
           <button class="close-btn" onclick="closeModal('profile-modal')">✕</button>
         </div>
         <div style="font-size: 12px; color: var(--sub-text); margin-bottom: 12px;">
-          此資料僅於成交後提供給交易雙方聯繫使用，不對外公開。
+          預先填寫後，成交時將自動帶入，不對外公開。
         </div>
         <form onsubmit="handleSaveProfile(event)">
-          <div class="form-group"><label>收件人（必填）</label><input type="text" id="prof-name" required></div>
-          <div class="form-group"><label>聯絡電話（09開頭共10碼）</label><input type="tel" id="prof-phone" pattern="09[0-9]{8}" maxlength="10" inputmode="numeric" required></div>
-          <div class="form-group"><label>LINE ID（注意大小寫）</label><input type="text" id="prof-line-id" required></div>
-          <div class="form-group"><label>郵遞區號（3碼）</label><input type="text" id="prof-postal-code" placeholder="例如：104" maxlength="3" inputmode="numeric" oninput="autoFillZipDistrict(this.value)"></div>
-          <div class="form-group"><label>縣市區域</label><input type="text" id="prof-city-district" placeholder="例如：台北市中山區"></div>
-          <div class="form-group"><label>剩餘詳細地址（路段門牌樓層）</label><input type="text" id="prof-address" placeholder="例如：南京東路一段1號3樓"></div>
+          <div class="form-group">
+            <label>LINE ID</label>
+            <input type="text" id="prof-line-id" placeholder="請注意英文字母大小寫">
+          </div>
+          <div style="font-size:13px; font-weight:800; color:#648185; margin: 14px 0 8px; padding-top:10px; border-top:1px solid #eee;">
+            宅配 / 郵寄資訊
+          </div>
+          <div class="form-group"><label>姓名</label><input type="text" id="prof-name" placeholder="收件人姓名"></div>
+          <div class="form-group"><label>電話</label><input type="tel" id="prof-phone" maxlength="10" inputmode="numeric" placeholder="09開頭共10碼"></div>
+          <div class="form-group"><label>郵遞區號</label><input type="text" id="prof-postal-code" placeholder="例如：806" maxlength="3" inputmode="numeric" oninput="autoFillZipDistrict(this.value)"></div>
+          <div class="form-group"><label>地址</label><input type="text" id="prof-address" placeholder="縣市區域與路段門牌樓層"></div>
           <button type="submit" id="prof-submit-btn" class="submit-btn">儲存基本資料</button>
         </form>
       </div>
@@ -1213,8 +1218,9 @@
             <label>交易方式（可多選）</label>
             <div style="display: flex; flex-wrap: wrap; gap: 12px;">
               <label class="spec-chip-label"><input type="checkbox" name="p-delivery" value="面交" onchange="toggleTradingAreasBox()" checked> 面交</label>
-              <label class="spec-chip-label"><input type="checkbox" name="p-delivery" value="宅配寄送" checked> 宅配寄送</label>
-              <label class="spec-chip-label"><input type="checkbox" name="p-delivery" value="店到店" checked> 店到店</label>
+              <label class="spec-chip-label"><input type="checkbox" name="p-delivery" value="宅配/郵寄" checked> 宅配/郵寄</label>
+              <label class="spec-chip-label"><input type="checkbox" name="p-delivery" value="7-11賣貨便" checked> 7-11賣貨便</label>
+              <label class="spec-chip-label"><input type="checkbox" name="p-delivery" value="全家好賣+" checked> 全家好賣+</label>
             </div>
           </div>
 
@@ -1235,9 +1241,9 @@
           </div>
           <div style="margin-top:12px; padding:10px; background:#fdf9f7; border:1px dashed #648185; border-radius:8px;">
             <label for="p-seller-line-id" style="display:block; font-size:12px; font-weight:bold; color:#648185; margin-bottom:4px;">
-              LINE ID（選填）
+              LINE ID（必填）
             </label>
-            <input type="text" id="p-seller-line-id" placeholder="請注意大小寫，ID不會顯示在商品頁" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box;">
+            <input type="text" id="p-seller-line-id" placeholder="請注意英文字母大小寫，ID不會顯示在商品頁" required style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; box-sizing:border-box;">
             <div style="font-size:11px; color:#666; margin-top:4px;">
               ※ 此資訊僅於成交時供買方聯繫。
             </div>
@@ -1450,7 +1456,63 @@
         </div>
       </div>
     </div>
+    
+    <div id="buyer-deal-modal" class="modal" style="z-index: 100020; align-items: center; padding: 16px;">
+      <div class="modal-content" style="max-width: 420px; width: 100%; max-height: 88vh; overflow-y: auto;">
+        <div class="modal-header">
+          <h3>填寫交易與交付資訊</h3>
+          <button class="close-btn" onclick="closeModal('buyer-deal-modal')">✕</button>
+        </div>
 
+        <form id="buyer-deal-form" onsubmit="submitBuyerDealInfo(event)">
+          <!-- LINE ID 必填 -->
+          <div class="form-group" style="padding-bottom:12px; border-bottom:1px solid #eee;">
+            <label style="font-weight:800; color:#4a4542;">LINE ID（必填）</label>
+            <input type="text" id="bd-line-id" placeholder="請注意英文字母大小寫" required>
+          </div>
+
+          <!-- 交付方式（動態依賣家刊登時勾選的選項渲染） -->
+          <div class="form-group">
+            <label style="font-weight:800; color:#4a4542; margin-bottom:8px;">交付方式（必選）</label>
+            <div id="bd-delivery-options" style="display:flex; flex-direction:column; gap:10px;"></div>
+          </div>
+
+          <!-- 說明框：賣貨便 / 好賣+ -->
+          <div id="bd-info-box" style="display:none; background:#f7f7f7; border-radius:8px; padding:12px; margin-bottom:12px; font-size:13px; color:#4a4542; line-height:1.5;">
+            <div id="bd-info-title" style="font-weight:800; margin-bottom:4px;"></div>
+            <div id="bd-info-desc"></div>
+          </div>
+
+          <!-- 宅配/郵寄 & 面交 共用：姓名、電話 -->
+          <div id="bd-contact-fields" style="display:none;">
+            <div class="form-group"><label>姓名（必填）</label><input type="text" id="bd-name" placeholder="請輸入真實姓名或收件人"></div>
+            <div class="form-group"><label>電話（必填）</label><input type="tel" id="bd-phone" maxlength="10" inputmode="numeric" placeholder="09開頭共10碼"></div>
+          </div>
+
+          <!-- 僅宅配/郵寄：郵遞區號、地址 -->
+          <div id="bd-shipping-fields" style="display:none;">
+            <div class="form-group"><label>郵遞區號（必填）</label><input type="text" id="bd-postal" maxlength="3" inputmode="numeric" placeholder="例如：806"></div>
+            <div class="form-group"><label>地址（必填）</label><input type="text" id="bd-address" placeholder="縣市區域與路段門牌樓層"></div>
+          </div>
+
+          <!-- 僅面交：選擇縣市（依賣家提供的縣市） -->
+          <div id="bd-meetup-fields" style="display:none;">
+            <div class="form-group">
+              <label>面交縣市（必選）</label>
+              <select id="bd-meetup-city"></select>
+            </div>
+          </div>
+
+          <!-- 備註（選填，全方式皆有） -->
+          <div class="form-group">
+            <label>交易備註（選填）</label>
+            <textarea id="bd-note" rows="3" placeholder="其他需要與交易對方確認的事項"></textarea>
+          </div>
+
+          <button type="submit" id="bd-submit-btn" class="submit-btn" style="background:#648185;">確認送出並交換 LINE 資訊</button>
+        </form>
+      </div>
+    </div>
     <!-- 自訂確認視窗（取消 / 確定，比照 bo-market 流程） -->
     <div id="b2-confirm-modal" style="display:none; position:fixed; inset:0; background:rgba(80,61,46,0.6); z-index:100015; align-items:center; justify-content:center; padding:24px;">
       <div style="width:100%; max-width:340px; background:#FFFFFF; border-radius:14px; overflow:hidden; text-align:center;">
@@ -2298,64 +2360,44 @@
       buyerHasProfile = Boolean(bp && bp.real_name && bp.phone && bp.address);
     }
 
+    // 【上文】前面是檢查 buyerHasProfile 的段落
     const dealBox = document.getElementById('d-sold-deal-box');
     if (dealBox && isSold && isSeller) {
       const soldMs = p.sold_at ? new Date(p.sold_at).getTime() : Date.now();
       const deadlineMs = soldMs + 3 * 24 * 60 * 60 * 1000; // 3 天期限
       const remainMs = deadlineMs - Date.now();
-      
-      // 先撈出賣家自己目前填寫的 real_name 與 contact_line_id
-      const { data: myProf } = await supabaseClient
-        .from('user_private_profiles')
-        .select('real_name, contact_line_id')
-        .eq('line_id', currentUserId)
-        .maybeSingle();
 
-      // 只有「這筆商品賣家確實按過確認」才算完成，避免自動帶入舊資料時提早顯示重新傳送按鈕
-      const sellerConfirmedThisDeal = localStorage.getItem(`b2_seller_confirmed_${p.id}_${currentUserId}`) === '1';
-
-      const sellerLineBoxHtml = `
-        <div style="margin-bottom:10px; padding:12px; background:#fff; border:1px solid #e4ccc1; border-radius:8px;">
-          <div style="font-size:12px; font-weight:bold; color:#4a4542; margin-bottom:4px;">姓名</div>
-          <input type="text" id="d-seller-quick-name" value="${escapeHtml(myProf?.real_name || '')}" placeholder="輸入您的真實姓名" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:13px; box-sizing:border-box; margin-bottom:8px;">
-          <div style="font-size:12px; font-weight:bold; color:#4a4542; margin-bottom:4px;">LINE ID</div>
-          <input type="text" id="d-seller-quick-line-id" value="${escapeHtml(myProf?.contact_line_id || '')}" placeholder="輸入您的 LINE ID" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:13px; box-sizing:border-box; margin-bottom:10px;">
-          <button type="button" onclick="saveSellerQuickLineId(${p.id})" style="width:100%; padding:9px; background:#edafb8; color:#4a4542; border:none; border-radius:6px; font-size:14px; font-weight:800; cursor:pointer;">確認</button>
-        </div>
-      `;
-
-      const resendBtnHtml = (buyerHasProfile && sellerConfirmedThisDeal)
-        ? `<button type="button" onclick="resendDealInfo(${p.id})" style="width:100%; padding:9px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新傳送買/賣家資訊到 LINE</button>`
-        : '';
-
-      if (buyerHasProfile) {
-        dealBox.innerHTML = `${sellerLineBoxHtml}${resendBtnHtml}`;
+      if (p.deal_status === 'info_submitted') {
+        dealBox.innerHTML = `
+          <div style="padding:10px; background:#f0f7f7; border:1px solid #648185; border-radius:8px; font-size:13px; margin-bottom:8px;">
+            <div style="font-weight:bold; color:#648185;">買家已完成交易與交付資訊填寫</div>
+          </div>
+          <button type="button" onclick="handleResendDealInfo()" style="width:100%; padding:9px; background:#648185; color:#fff; border:none; border-radius:6px; font-weight:bold; cursor:pointer;">重新傳送買/賣家資訊到 LINE</button>
+        `;
       } else if (remainMs > 0) {
         const d = Math.floor(remainMs / 86400000);
         const h = Math.floor((remainMs % 86400000) / 3600000);
         dealBox.innerHTML = `
-          ${sellerLineBoxHtml}
           <div style="padding:10px; background:#fdf9f0; border:1px solid #e6c687; border-radius:8px; font-size:13px;">
-            <div style="font-weight:bold; color:#8a6d3b;">等待買家填寫收件資料中（剩餘 ${d} 天 ${h} 小時）</div>
+            <div style="font-weight:bold; color:#8a6d3b;">等待買家填寫交易資訊中（剩餘 ${d} 天 ${h} 小時）</div>
             <div style="font-size:11px; color:#666; margin-top:4px;">系統每日將自動提醒買家，填畢後立即推播給您。</div>
           </div>
         `;
       } else {
+        const alreadyReported = localStorage.getItem(`b2_reported_${p.id}_${currentUserId}`) === '1';
         dealBox.innerHTML = `
-          ${sellerLineBoxHtml}
           <div style="padding:10px; background:#fdf2f0; border:1px solid #d56c6c; border-radius:8px; font-size:13px;">
-            <div style="font-weight:bold; color:#d56c6c; margin-bottom:4px;">買家已逾期 3 天未填寫收件資料</div>
-            <div style="font-size:11px; color:#555; margin-bottom:8px;">您可選擇取消交易並重新上架此商品，或通報管理員查證並封鎖買方帳號。</div>
+            <div style="font-weight:bold; color:#d56c6c; margin-bottom:4px;">買家已逾期 3 天未填寫交易資訊</div>
+            <div style="font-size:11px; color:#555; margin-bottom:8px;">您可檢舉買家惡意棄標，並將商品重新上架。</div>
             <div style="display:flex; gap:8px;">
-              <button type="button" onclick="cancelAndRelistProduct(${p.id})" style="flex:1; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">取消交易並重上架</button>
-              <button type="button" onclick="reportAbandonment(${p.id}, '${escapeHtml(p.buyer_id)}')" style="flex:1; padding:8px; background:#d56c6c; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">通報惡意棄標</button>
+              <button type="button" onclick="handleSellerRelistClick(${p.id}, '${escapeHtml(p.buyer_id)}')" style="flex:1; padding:8px; background:#648185; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">重 po</button>
+              <button type="button" ${alreadyReported ? 'disabled' : `onclick="handleSellerReportClick(${p.id}, '${escapeHtml(p.buyer_id)}')"`} style="flex:1; padding:8px; background:${alreadyReported ? '#ccc' : '#d56c6c'}; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:bold; cursor:${alreadyReported ? 'not-allowed' : 'pointer'};">${alreadyReported ? '已經檢舉' : '檢舉'}</button>
             </div>
           </div>
         `;
       }
       dealBox.style.display = 'block';
     }
-
     // 6. 管理員控制台
     document.getElementById('d-admin-panel').style.display = isCurrentUserAdmin ? 'block' : 'none';
     if (isCurrentUserAdmin) {
@@ -2377,10 +2419,10 @@
 
     loadComments(id);
     // 買家點進「待完成」的已成交商品時，自動彈出「基本資料確認」視窗（即使先前填過也要按確認）
-    if (isSold && isBuyer && pendingDealProductIds.has(String(p.id))) {
+    if (isSold && isBuyer && p.deal_status !== 'info_submitted' && p.deal_status !== 'completed') {
       activeProductData = p;
       setTimeout(() => {
-        openProfileModal('buyer_deal');
+        openBuyerDealModal(p);
       }, 250);
     }
   }
@@ -3061,7 +3103,43 @@
     if (error) return alert('通報失敗：' + error.message);
     alert('已通報管理員！感謝您的回報，我們將儘速查證處理。');
   }
+  async function handleSellerRelistClick(productId, buyerId) {
+    const alreadyReported = localStorage.getItem(`b2_reported_${productId}_${currentUserId}`) === '1';
+    if (!alreadyReported) {
+      const goReport = await b2Confirm(
+        '在重新上架前，是否要先檢舉買家惡意棄標？\n（重 po 後將無法再次回到此交易頁面）',
+        '先檢舉對方',
+        '直接重 po'
+      );
+      if (goReport) {
+        await handleSellerReportClick(productId, buyerId);
+        return;
+      }
+    } else {
+      if (!await b2Confirm('確定要將此商品重新上架？\n重 po 後將無法再次回到此交易頁面。')) return;
+    }
+    await cancelAndRelistProduct(productId);
+  }
 
+  async function handleSellerReportClick(productId, buyerId) {
+    const alreadyReported = localStorage.getItem(`b2_reported_${productId}_${currentUserId}`) === '1';
+    if (alreadyReported) return;
+
+    if (!await b2Confirm('確定檢舉此買家逾期未填寫交易資訊？\n送出後將通知管理員查證。')) return;
+
+    const { error } = await supabaseClient.from('reports').insert({
+      product_id: Number(productId),
+      reporter_id: String(currentUserId),
+      reported_user_id: String(buyerId),
+      reason: '逾期 3 天未填寫交易與交付資訊（惡意棄標）',
+      status: 'pending'
+    });
+    if (error) return alert('檢舉失敗：' + error.message);
+
+    localStorage.setItem(`b2_reported_${productId}_${currentUserId}`, '1');
+    alert('已經檢舉，管理員將儘速處理。您現在可以點擊「重 po」將商品重新上架。');
+    await openDetailModal(productId);
+  }
   // 管理員：開啟檢舉後台清單
   async function openAdminReportsModal() {
     if (!isCurrentUserAdmin) return alert('僅管理員可存取');
@@ -3145,6 +3223,156 @@
     const favBtn = document.getElementById('d-fav-btn');
     if (favBtn && String(activeProductId) === s) favBtn.classList.add('active');
   }
+
+  async function openBuyerDealModal(product) {
+    if (!product) return;
+    activeProductData = product;
+
+    // 撈取買家預存的基本資料自動帶入
+    const { data: prof } = await supabaseClient
+      .from('user_private_profiles')
+      .select('real_name, phone, contact_line_id, postal_code, address')
+      .eq('line_id', currentUserId)
+      .maybeSingle();
+
+    document.getElementById('bd-line-id').value = prof?.contact_line_id || '';
+    document.getElementById('bd-name').value = prof?.real_name || '';
+    document.getElementById('bd-phone').value = prof?.phone || '';
+    document.getElementById('bd-postal').value = prof?.postal_code || '';
+    document.getElementById('bd-address').value = prof?.address || '';
+    document.getElementById('bd-note').value = '';
+
+    // 動態渲染賣家有勾選的交付方式（過濾舊的「店到店」）
+    const methods = (product.delivery_methods || '7-11賣貨便,宅配/郵寄,面交')
+      .split(',')
+      .map(s => s.trim())
+      .filter(s => s && s !== '店到店');
+
+    const optBox = document.getElementById('bd-delivery-options');
+    optBox.innerHTML = methods.map((m, idx) => `
+      <label style="display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; cursor:pointer;">
+        <input type="radio" name="bd-delivery-method" value="${escapeHtml(m)}" ${idx === 0 ? 'checked' : ''} onchange="onBuyerDeliveryMethodChange(this.value)">
+        <span>${escapeHtml(m)}</span>
+      </label>
+    `).join('');
+
+    // 面交縣市選單（依賣家 PO 商品時所提供）
+    const citySelect = document.getElementById('bd-meetup-city');
+    const areas = (product.trading_areas || '').split(',').map(s => s.trim()).filter(Boolean);
+    citySelect.innerHTML = areas.length
+      ? areas.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('')
+      : '<option value="待與賣家確認">待與賣家確認</option>';
+
+    if (methods.length) onBuyerDeliveryMethodChange(methods[0]);
+    openModal('buyer-deal-modal');
+  }
+
+  function onBuyerDeliveryMethodChange(method) {
+    const infoBox = document.getElementById('bd-info-box');
+    const infoTitle = document.getElementById('bd-info-title');
+    const infoDesc = document.getElementById('bd-info-desc');
+    const contactBox = document.getElementById('bd-contact-fields');
+    const shippingBox = document.getElementById('bd-shipping-fields');
+    const meetupBox = document.getElementById('bd-meetup-fields');
+
+    infoBox.style.display = 'none';
+    contactBox.style.display = 'none';
+    shippingBox.style.display = 'none';
+    meetupBox.style.display = 'none';
+
+    if (method === '7-11賣貨便') {
+      infoBox.style.display = 'block';
+      infoTitle.innerText = '賣貨便交易說明';
+      infoDesc.innerText = '由賣家提供賣貨便專屬連結，買家自行下單並選擇取貨門市，無須在此填寫地址。';
+    } else if (method === '全家好賣+') {
+      infoBox.style.display = 'block';
+      infoTitle.innerText = '好賣+交易說明';
+      infoDesc.innerText = '由賣家提供好賣+專屬連結，買家自行下單並選擇取貨門市，無須在此填寫地址。';
+    } else if (method === '宅配/郵寄') {
+      contactBox.style.display = 'block';
+      shippingBox.style.display = 'block';
+    } else if (method === '面交') {
+      contactBox.style.display = 'block';
+      meetupBox.style.display = 'block';
+    }
+  }
+  async function submitBuyerDealInfo(e) {
+    e.preventDefault();
+    if (!activeProductData || !currentUserId) return;
+
+    const lineId = (document.getElementById('bd-line-id').value || '').trim();
+    const method = document.querySelector('input[name="bd-delivery-method"]:checked')?.value || '';
+    const name = (document.getElementById('bd-name').value || '').trim();
+    const phone = (document.getElementById('bd-phone').value || '').trim();
+    const postal = (document.getElementById('bd-postal').value || '').trim();
+    const address = (document.getElementById('bd-address').value || '').trim();
+    const meetupCity = document.getElementById('bd-meetup-city').value || '';
+    const note = (document.getElementById('bd-note').value || '').trim();
+
+    if (!lineId) return alert('請填寫 LINE ID');
+    if (!method) return alert('請選擇交付方式');
+
+    if (method === '宅配/郵寄') {
+      if (!name || !phone || !postal || !address) return alert('請完整填寫姓名、電話、郵遞區號與地址');
+    } else if (method === '面交') {
+      if (!name || !phone || !meetupCity) return alert('請填寫姓名、電話並選擇面交縣市');
+    }
+
+    const btn = document.getElementById('bd-submit-btn');
+    btn.disabled = true; btn.innerText = '送出中...';
+
+    try {
+      // 1. 同步更新買家個人資料方便下次自動帶入
+      const profPayload = { line_id: currentUserId, contact_line_id: lineId, updated_at: new Date().toISOString() };
+      if (name) profPayload.real_name = name;
+      if (phone) profPayload.phone = phone;
+      if (method === '宅配/郵寄') { profPayload.postal_code = postal; profPayload.address = address; }
+      await supabaseClient.from('user_private_profiles').upsert(profPayload, { onConflict: 'line_id' });
+
+      // 2. 儲存這筆交易的交付方式明細到 products
+      const dealDeliveryInfo = {
+        method,
+        line_id: lineId,
+        name: (method === '宅配/郵寄' || method === '面交') ? name : '',
+        phone: (method === '宅配/郵寄' || method === '面交') ? phone : '',
+        postal_code: method === '宅配/郵寄' ? postal : '',
+        address: method === '宅配/郵寄' ? address : '',
+        meetup_city: method === '面交' ? meetupCity : '',
+        note
+      };
+
+      await supabaseClient
+        .from('products')
+        .update({
+          deal_status: 'info_submitted',
+          deal_delivery_info: dealDeliveryInfo // 請確認 Supabase products 表有新增 jsonb 欄位 deal_delivery_info
+        })
+        .eq('id', Number(activeProductData.id));
+
+      // 3. 推送泡泡圖卡（買方收賣家 LINE ID；賣方收買家 LINE ID + 所選交易方式內容）
+      sendLineDealNotification({
+        type: 'deal_info_exchanged',
+        product_id: activeProductData.id,
+        title: activeProductData.title,
+        price: Number(activeProductData.final_price || activeProductData.price),
+        seller_id: activeProductData.seller_id,
+        buyer_id: currentUserId,
+        delivery_info: dealDeliveryInfo
+      });
+      
+      localStorage.setItem(`b2_buyer_confirmed_${activeProductData.id}_${currentUserId}`, '1');
+      pendingDealProductIds.delete(String(activeProductData.id));
+
+      closeModal('buyer-deal-modal');
+      alert('已送出！雙方將透過 LINE 收到彼此的加好友與交易資訊。');
+      await openDetailModal(activeProductData.id);
+      await loadProducts(currentPage);
+    } catch (err) {
+      alert('送出失敗：' + err.message);
+    } finally {
+      btn.disabled = false; btn.innerText = '確認送出並交換 LINE 資訊';
+    }
+  }
   // 1. 打開基本資料視窗（自動帶入資料庫裡存過的最新資料）
   async function openProfileModal(mode = 'optional') {
     if (!await requireLogin('查看基本資料')) return;
@@ -3214,12 +3442,13 @@
       }, { onConflict: 'line_id' });
     if (error) return alert('儲存失敗：' + error.message);
 
+    // 1. 標記這筆商品賣家已完成確認
     localStorage.setItem(`b2_seller_confirmed_${productId}_${currentUserId}`, '1');
     pendingDealProductIds.delete(String(productId));
 
-    alert('已更新聯絡資訊！');
+    // 2. 背景送出 LINE 通知（不卡住畫面更新）
     if (activeProductData && activeProductData.status === 'sold' && activeProductData.buyer_id) {
-      await sendLineDealNotification({
+      sendLineDealNotification({
         type: 'deal_closed',
         product_id: activeProductData.id,
         title: activeProductData.title,
@@ -3228,9 +3457,11 @@
         buyer_id: activeProductData.buyer_id
       });
     }
-    // 重新渲染詳情頁，讓下方的「重新傳送買/賣家資訊到 LINE」按鈕立刻顯示出來
+
+    // 3. 立刻刷新詳情頁與列表，讓「重新傳送買/賣家資訊到 LINE」按鈕馬上出現
     await openDetailModal(productId);
     await loadProducts(currentPage);
+    alert('已更新聯絡資訊！');
   }
   // 檢查目前登入者是否有「尚未完成資料填寫」的成交商品
   async function checkPendingDealsOnLoad() {
